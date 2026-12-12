@@ -1,6 +1,6 @@
 # ShineTribe SDK
 
-This repository owns the backend SDKs for the ShineTribe platform. Follow the [repository layout and integration guidance](README.md) when adding SDK capabilities.
+This repository owns the backend SDKs for the ShineTribe platform. Rust is the canonical backend implementation. Follow the [contract workflow](docs/contracts/README.md) when adding a capability and use `make check` to validate the language components.
 
 ## Work tracking
 

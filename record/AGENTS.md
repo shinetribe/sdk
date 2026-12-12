@@ -21,4 +21,4 @@ Use these areas in `SPARKS.md`, `COMMITTED.md`, and `TASKS.md`, and in each flam
 
 ## Project context
 
-The [SDK README](../README.md) describes the planned repository boundaries. TRX (`messaging/trx`) is the reference for language-specific components and shared conformance. ShineTribe SDK packages are intended to be distributed from this repository. Platform services own the contracts the SDK consumes.
+The [SDK README](../README.md) describes the repository boundaries. TRX (`messaging/trx`) is the reference for language-specific components and shared conformance. ShineTribe SDK packages are intended to be distributed from this repository. Platform services own their contracts, which are defined alongside the canonical Rust implementation. Go and TypeScript are compatibility targets.

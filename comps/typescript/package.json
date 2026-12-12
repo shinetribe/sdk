@@ -1,0 +1,30 @@
+{
+  "name": "@shinetribe/sdk",
+  "version": "0.1.0",
+  "description": "TypeScript backend SDK for the ShineTribe platform",
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shinetribe/sdk.git",
+    "directory": "comps/typescript"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "npm run build && node --input-type=module -e \"await import('@shinetribe/sdk')\"",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.2"
+  }
+}

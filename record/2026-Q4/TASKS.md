@@ -2,11 +2,11 @@
 
 ## Platform integration
 
-- [ ] Inventory supported service contracts and backend consumers. Record the owning service, supported operation, credential flow, test environment, and consumer runtime for the first candidate integration.
+- [ ] Select the first backend integration and define its contract with the owning platform service alongside the Rust implementation. Record the consumer, operation, credential flow, failure behavior, and test environment.
 
 ## SDK packages
 
-- _No one-off tasks yet._
+- [x] Scaffold the canonical Rust crate and the Go and TypeScript compatibility packages. `make check` passed, and separate consumers imported the packaged Rust crate, local Go module, and npm tarball.
 
 ## Conformance and distribution
 

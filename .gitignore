@@ -2,3 +2,8 @@
 .jarhead/
 .claude/
 .local/
+
+# SDK build outputs
+/target/
+/comps/typescript/dist/
+/comps/typescript/node_modules/
