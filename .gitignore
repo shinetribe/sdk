@@ -1,0 +1,4 @@
+# Harness and agent runtime state
+.jarhead/
+.claude/
+.local/
