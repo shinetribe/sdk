@@ -7,6 +7,7 @@
 ## SDK packages
 
 - [x] Scaffold the canonical Rust crate and the Go and TypeScript compatibility packages. `make check` passed, and separate consumers imported the packaged Rust crate, local Go module, and npm tarball.
+- [x] Document Confirm and add the `use-confirm-sdk` agent skill for backend integrations. See [SDK overview](../../README.md) and [skill](../../.codex/skills/use-confirm-sdk/SKILL.md).
 
 ## Conformance and distribution
 

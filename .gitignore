@@ -7,3 +7,7 @@
 /target/
 /comps/typescript/dist/
 /comps/typescript/node_modules/
+/comps/rust/confirm/target/
+/comps/golang/confirm/vendor/
+/comps/typescript/confirm/dist/
+/comps/typescript/confirm/node_modules/
