@@ -1,4 +1,4 @@
-//! Client for the RBAC message API.
+//! ShineTribe SDK client for the RBAC message API.
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use reqwest::{Client as HttpClient, StatusCode, header};

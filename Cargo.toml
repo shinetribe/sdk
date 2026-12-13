@@ -1,5 +1,5 @@
 [workspace]
-members = ["comps/rust", "comps/rust/confirm"]
+members = ["comps/rust/confirm", "comps/rust/rbac"]
 resolver = "3"
 
 [profile.dev]

@@ -1,6 +1,6 @@
 # ShineTribe SDK
 
-The ShineTribe SDK is a multi-language toolkit for backend servers that integrate with the ShineTribe platform. Rust is the canonical backend implementation. Go and TypeScript on Node.js are compatibility targets. The RBAC clients live under the `rbac` prefix within each language component.
+The ShineTribe SDK is a multi-language toolkit for backend servers that integrate with the ShineTribe platform. Rust is the canonical backend implementation. Go and TypeScript on Node.js are compatibility targets.
 
 ## Confirm
 
@@ -10,24 +10,19 @@ Confirm is a confirmation service, not an identity or access-management system a
 
 ## Components
 
-| Component | Package | Toolchain |
+Each service has its own package under `comps/<language>/<service>/`.
+
+| Language | Confirm | RBAC |
 | --- | --- | --- |
-| [Rust](comps/rust/README.md) | `shinetribe-sdk` | Rust 1.85 or newer |
-| [Go](comps/golang/README.md) | `github.com/shinetribe/sdk/comps/golang` | Go 1.25.8 or newer |
-| [TypeScript](comps/typescript/README.md) | `@shinetribe/sdk` | Node.js 22 or newer |
+| [Rust](comps/rust/README.md) | [`confirm-service-sdk`](comps/rust/confirm/README.md) | [`shinetribe-rbac-sdk`](comps/rust/rbac/README.md) |
+| [Go](comps/golang/README.md) | [`github.com/shinetribe/sdk/comps/golang/confirm`](comps/golang/confirm/README.md) | [`github.com/shinetribe/sdk/comps/golang/rbac`](comps/golang/rbac/README.md) |
+| [TypeScript](comps/typescript/README.md) | [`@confirm/service-sdk`](comps/typescript/confirm/README.md) | [`@shinetribe/rbac-sdk`](comps/typescript/rbac/README.md) |
 
 Run `make check` to validate all three components, or `make check-rust`, `make check-go`, or `make check-typescript` to check one.
 
-Service-specific SDKs live under each language component. Confirm packages are in:
-
-- Rust: `comps/rust/confirm`
-- Go: `comps/golang/confirm`
-- TypeScript: `comps/typescript/confirm`
-
 For agent-assisted integration work, see the [use-confirm-sdk skill](.codex/skills/use-confirm-sdk/SKILL.md).
 
-The RBAC clients live under the `rbac` prefix within each language component.
-They submit authenticated messages to `POST /api/v1/msg`, encoding request and
+The RBAC clients submit authenticated messages to `POST /api/v1/msg`, encoding request and
 response bodies as base64 JSON. See the
 [RBAC message transport contract](docs/contracts/rbac.md),
 [integration guide](docs/integrations/rbac/README.md), and

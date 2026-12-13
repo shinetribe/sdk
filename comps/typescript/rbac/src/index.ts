@@ -1,4 +1,4 @@
-/** RBAC message transport client for backend applications. */
+/** ShineTribe RBAC message transport client for backend applications. */
 
 declare const Buffer: {
   from(value: string, encoding: string): { toString(encoding: string): string };

@@ -5,9 +5,9 @@
 
 # SDK build outputs
 /target/
+/comps/rust/*/target/
+/comps/golang/*/vendor/
+/comps/typescript/*/dist/
+/comps/typescript/*/node_modules/
 /comps/typescript/dist/
 /comps/typescript/node_modules/
-/comps/rust/confirm/target/
-/comps/golang/confirm/vendor/
-/comps/typescript/confirm/dist/
-/comps/typescript/confirm/node_modules/

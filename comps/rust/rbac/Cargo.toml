@@ -1,9 +1,10 @@
 [package]
-name = "shinetribe-sdk"
+name = "shinetribe-rbac-sdk"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-description = "Rust backend SDK for the ShineTribe platform"
+license = "MIT"
+description = "Rust client for the ShineTribe RBAC message API"
 repository = "https://github.com/shinetribe/sdk"
 readme = "README.md"
 

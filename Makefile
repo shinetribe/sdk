@@ -10,9 +10,9 @@ check-rust:
 	$(CARGO) test --workspace --all-targets --all-features --locked
 
 check-go:
-	cd comps/golang && go vet ./...
-	cd comps/golang && go test -race ./...
+	cd comps/golang/confirm && go vet ./... && go test -race ./...
+	cd comps/golang/rbac && go vet ./... && go test -race ./...
 
 check-typescript:
-	cd comps/typescript && npm ci
-	cd comps/typescript && npm run check
+	cd comps/typescript/confirm && npm ci && npm test
+	cd comps/typescript/rbac && npm ci && npm run check

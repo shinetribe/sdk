@@ -1,7 +1,8 @@
 {
-  "name": "@shinetribe/sdk",
+  "name": "@shinetribe/rbac-sdk",
   "version": "0.1.0",
-  "description": "TypeScript backend SDK for the ShineTribe platform",
+  "description": "TypeScript client for the ShineTribe RBAC message API",
+  "license": "MIT",
   "type": "module",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -17,11 +18,11 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/shinetribe/sdk.git",
-    "directory": "comps/typescript"
+    "directory": "comps/typescript/rbac"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "npm run build && node --input-type=module -e \"await import('@shinetribe/sdk')\"",
+    "check": "npm run build && node --input-type=module -e \"import { Client, createMessage, decodeBody } from '@shinetribe/rbac-sdk'\"",
     "prepack": "npm run build"
   },
   "devDependencies": {

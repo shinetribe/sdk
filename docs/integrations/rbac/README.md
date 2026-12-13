@@ -41,8 +41,8 @@ requires.
 
 ## Message transport
 
-The clients in `comps/rust/src/rbac`, `comps/golang/rbac`, and
-`comps/typescript/src/rbac` call `POST /api/v1/msg` with an RBAC app JWT in
+The [Rust](../../../comps/rust/rbac/README.md), [Go](../../../comps/golang/rbac/README.md),
+and [TypeScript](../../../comps/typescript/rbac/README.md) clients call `POST /api/v1/msg` with an RBAC app JWT in
 `Authorization: Bearer`. Each request envelope contains a client-generated
 message ID, sender metadata, destination `rbac-api`, a canonical `rbac.*`
 message type, and a base64-encoded JSON body. The server returns a
@@ -59,11 +59,13 @@ for message types and authorization behavior.
 ### Rust
 
 ```rust,ignore
-let client = shinetribe_sdk::rbac::Client::new(
+use shinetribe_rbac_sdk::Client;
+
+let client = Client::new(
     "https://rbac.example",
     bearer_token,
 );
-let message = shinetribe_sdk::rbac::Client::message(
+let message = Client::message(
     request_id,
     sender_id,
     "rbac.authorize",
@@ -88,18 +90,17 @@ var decision map[string]any
 err = rbac.NewClient("https://rbac.example", bearerToken).Send(ctx, request, &decision)
 ```
 
-Import the nested package as `github.com/shinetribe/sdk/comps/golang/rbac`.
+Import the package as `github.com/shinetribe/sdk/comps/golang/rbac`.
 
 ### TypeScript
 
 ```ts
-const client = new rbac.Client({ endpoint: "https://rbac.example", bearerToken });
-const request = rbac.createMessage(requestId, senderId, "rbac.authorize", body);
+import { Client, createMessage } from "@shinetribe/rbac-sdk";
+
+const client = new Client({ endpoint: "https://rbac.example", bearerToken });
+const request = createMessage(requestId, senderId, "rbac.authorize", body);
 const decision = await client.send<typeof body, AuthorizationDecision>(request);
 ```
-
-The package entrypoint exports the namespace with
-`import { rbac } from "@shinetribe/sdk"`.
 
 ## Enforce decisions safely
 

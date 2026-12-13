@@ -1,8 +1,8 @@
 # ShineTribe SDK for TypeScript
 
-`@shinetribe/sdk` is an ESM package for backend servers running Node.js 22 or newer. Its runtime entry point and TypeScript declarations are built from `src/index.ts`.
+Each service has its own npm package for backend servers.
 
-The RBAC message client is exported as the `rbac` namespace:
-`import { rbac } from "@shinetribe/sdk"`.
+- [Confirm](confirm/README.md)
+- [RBAC](rbac/README.md)
 
-From this directory, run `npm ci` and `npm run check`. To try it from another project, run `npm pack --pack-destination /path/to/consumer` here, then install the resulting tarball from the consumer. Platform capabilities will follow the documented contracts and the Rust SDK.
+Run `make check-typescript` from the repository root to check both packages.

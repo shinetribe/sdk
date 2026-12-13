@@ -9,6 +9,8 @@
 - [x] Scaffold the canonical Rust crate and the Go and TypeScript compatibility packages. `make check` passed, and separate consumers imported the packaged Rust crate, local Go module, and npm tarball.
 - [x] Document Confirm and add the `use-confirm-sdk` agent skill for backend integrations. See [SDK overview](../../README.md) and [skill](../../.codex/skills/use-confirm-sdk/SKILL.md).
 - [x] Implement RBAC message clients; add the integration guide under `docs/` and the agent skill under `.codex/skills/`.
+- [x] Extract the RBAC clients into service packages beside Confirm. `make check` passed for all three languages, Cargo verified the RBAC crate, and independent consumers imported the Go module and both npm tarballs.
+- [ ] Update the [RBAC integration skill](../../.codex/skills/rbac-integration/SKILL.md) to point to the new service directories. The file editor denied writes to `.codex/skills/`. The [integration guide](../../docs/integrations/rbac/README.md) has the current package paths.
 
 ## Conformance and distribution
 
