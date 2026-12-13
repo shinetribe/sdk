@@ -1,6 +1,6 @@
 # ShineTribe SDK
 
-The ShineTribe SDK is a multi-language toolkit for backend servers that integrate with the ShineTribe platform. Rust is the canonical backend implementation. Go and TypeScript on Node.js are compatibility targets. The package scaffolds build locally and will gain platform capabilities as their contracts are defined.
+The ShineTribe SDK is a multi-language toolkit for backend servers that integrate with the ShineTribe platform. Rust is the canonical backend implementation. Go and TypeScript on Node.js are compatibility targets. The RBAC clients live under the `rbac` prefix within each language component.
 
 ## Confirm
 
@@ -25,6 +25,13 @@ Service-specific SDKs live under each language component. Confirm packages are i
 - TypeScript: `comps/typescript/confirm`
 
 For agent-assisted integration work, see the [use-confirm-sdk skill](.codex/skills/use-confirm-sdk/SKILL.md).
+
+The RBAC clients live under the `rbac` prefix within each language component.
+They submit authenticated messages to `POST /api/v1/msg`, encoding request and
+response bodies as base64 JSON. See the
+[RBAC message transport contract](docs/contracts/rbac.md),
+[integration guide](docs/integrations/rbac/README.md), and
+[agent skill](.codex/skills/rbac-integration/SKILL.md).
 
 ## Integration and distribution
 

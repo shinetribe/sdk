@@ -1,0 +1,30 @@
+{
+  "request": {
+    "id": "client-generated-id",
+    "from_id": "user:alice",
+    "to_ids": ["rbac-api"],
+    "type_": "rbac.domain.claim",
+    "version": 1,
+    "body": "eyJuYW1lIjoiZGVtbyJ9"
+  },
+  "decodedRequestBody": {
+    "name": "demo"
+  },
+  "response": {
+    "id": "server-response-id",
+    "from_id": "rbac-api",
+    "to_ids": ["user:alice"],
+    "type_": "rbac.domain.claim.ok",
+    "version": 1,
+    "body": "eyJpZCI6ImRlbW8iLCJuYW1lIjoiZGVtbyIsInBvbGljeVZlcnNpb24iOjF9"
+  },
+  "decodedResponseBody": {
+    "id": "demo",
+    "name": "demo",
+    "policyVersion": 1
+  },
+  "authentication": {
+    "scheme": "Bearer",
+    "credential": "<RBAC app JWT>"
+  }
+}
