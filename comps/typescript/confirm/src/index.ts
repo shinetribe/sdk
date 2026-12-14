@@ -1,4 +1,15 @@
-import { createHash, createPrivateKey, createPublicKey, createSign, createVerify, type JsonWebKey, type KeyObject } from "node:crypto";
+import {
+  constants,
+  createDecipheriv,
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  createSign,
+  createVerify,
+  privateDecrypt,
+  type JsonWebKey,
+  type KeyObject,
+} from "node:crypto";
 
 export const REQUESTER_SIGNATURE_ALGORITHM = "RS256";
 export const CONFIRM_RESPONSE_TOKEN_TYPE = "confirm-response+jwt";
@@ -70,7 +81,18 @@ export interface ConfirmationReceipt {
   satisfiedEvidenceBranch?: unknown;
   createdAt?: number;
   attestation?: Record<string, unknown>;
-  responseToken?: string;
+  encryptedResponses?: EncryptedConfirmationResponse[];
+}
+
+export interface EncryptedConfirmationResponse {
+  format: string;
+  keyId: string;
+  alg: string;
+  enc: string;
+  contentType: string;
+  encryptedKey: string;
+  nonce: string;
+  ciphertext: string;
 }
 
 export interface VerifiedConfirmationReceipt {
@@ -569,6 +591,8 @@ export function verifyConfirmationResponseToken(
 
 export function verifyConfirmationReceipt(
   receipt: ConfirmationReceipt,
+  recipientKeyId: string,
+  recipientPrivateKeyPem: string,
   jwks: Jwks,
   input: VerifyConfirmationResponseInput = {},
   replayCache?: ResponseReplayCache,
@@ -580,14 +604,61 @@ export function verifyConfirmationReceipt(
   if (!signedPayloadHash.startsWith("sha256:")) {
     throw new ConfirmSdkError("invalid_signed_payload_hash", "receipt attestation signed_payload_hash is not a sha256 hash");
   }
-  if (receipt.responseToken === undefined) {
-    throw new ConfirmSdkError("missing_response_token", "receipt is missing responseToken");
-  }
-  const response = verifyConfirmationResponseToken(receipt.responseToken, jwks, input, replayCache);
+  const responseToken = decryptConfirmationResponseToken(receipt, recipientKeyId, recipientPrivateKeyPem);
+  const response = verifyConfirmationResponseToken(responseToken, jwks, input, replayCache);
   if (response.claims.receipt_id !== receipt.receiptId) {
     throw new ConfirmSdkError("receipt_id_mismatch", "receipt id mismatch");
   }
   return { receipt, response };
+}
+
+export function decryptConfirmationResponseToken(
+  receipt: ConfirmationReceipt,
+  recipientKeyId: string,
+  recipientPrivateKeyPem: string,
+): string {
+  const encrypted = receipt.encryptedResponses?.find((item) => item.keyId === recipientKeyId);
+  if (encrypted === undefined) {
+    throw new ConfirmSdkError("missing_encrypted_response", `receipt is missing encrypted response for key ${recipientKeyId}`);
+  }
+  if (
+    encrypted.format !== "confirm-encrypted-response/v1" ||
+    encrypted.alg !== "RSA-OAEP-256" ||
+    encrypted.enc !== "A256GCM" ||
+    encrypted.contentType !== "application/json"
+  ) {
+    throw new ConfirmSdkError("unsupported_encrypted_response", "unsupported encrypted response format");
+  }
+  try {
+    const encryptedKey = Buffer.from(encrypted.encryptedKey, "base64url");
+    const nonce = Buffer.from(encrypted.nonce, "base64url");
+    const ciphertext = Buffer.from(encrypted.ciphertext, "base64url");
+    const cek = privateDecrypt(
+      {
+        key: createPrivateKey(recipientPrivateKeyPem),
+        padding: constants.RSA_PKCS1_OAEP_PADDING,
+        oaepHash: "sha256",
+      },
+      encryptedKey,
+    );
+    if (ciphertext.length < 16) {
+      throw new Error("short ciphertext");
+    }
+    const decipher = createDecipheriv("aes-256-gcm", cek, nonce);
+    decipher.setAuthTag(ciphertext.subarray(ciphertext.length - 16));
+    const plaintext = Buffer.concat([
+      decipher.update(ciphertext.subarray(0, ciphertext.length - 16)),
+      decipher.final(),
+    ]);
+    const payload = JSON.parse(plaintext.toString("utf8")) as { responseToken?: unknown };
+    if (typeof payload.responseToken !== "string" || payload.responseToken.trim().length === 0) {
+      throw new ConfirmSdkError("missing_response_token", "decrypted response is missing responseToken");
+    }
+    return payload.responseToken;
+  } catch (error) {
+    if (error instanceof ConfirmSdkError) throw error;
+    throw new ConfirmSdkError("encrypted_response_decryption_failed", "encrypted response decryption failed");
+  }
 }
 
 function decodeBase64UrlJson<T>(input: string): T {

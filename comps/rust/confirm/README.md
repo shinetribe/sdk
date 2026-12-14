@@ -9,6 +9,7 @@ Current scope:
 - `confirm-request-v1` signing with RS256
 - `confirm-request-v1` requester signature verification with RS256
 - registered-origin binding through `x-confirm-origin`
+- encrypted receipt-response decryption using the requester's registered key
 - `confirm-response+jwt` verification against Confirm JWKS
 - replay-cache trait keyed by response `jti` and receipt id
 - optional `http` feature for submitting signed requests with `reqwest`
@@ -141,3 +142,37 @@ let verified = verify_confirmation_response_token(
 
 assert_eq!(verified.claims.decision, "confirmed");
 ```
+
+## Fetch And Verify A Receipt
+
+For receipt-ID completion, fetch the receipt on the backend and let the SDK
+select the requester key, decrypt `encryptedResponses`, and verify the
+contained JWT:
+
+```rust
+use confirm_service_sdk::{
+  verify_confirmation_receipt, ConfirmHttpClient, MemoryResponseReplayCache,
+  VerifyConfirmationResponseInput,
+};
+
+let response = client.get_confirmation_receipt(receipt_id).await?;
+let mut replay_cache = MemoryResponseReplayCache::default();
+let verified = verify_confirmation_receipt(
+  response.receipt,
+  &jwks,
+  "requester-key-1",
+  requester_private_key_pem,
+  VerifyConfirmationResponseInput {
+    issuer: Some("https://confirm.example.com"),
+    audience: Some("rbac"),
+    requester_origin: Some("https://rbac.example.com"),
+    now: None,
+    require_confirmed: true,
+    workflow_template_id: None,
+  },
+  Some(&mut replay_cache),
+)?;
+```
+
+Use a persistent replay store in a multi-process service; the in-memory cache
+above is for local examples.

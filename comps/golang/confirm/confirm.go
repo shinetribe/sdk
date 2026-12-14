@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -94,16 +96,27 @@ func ConfirmationCompletionExchangeBody(completionCode string) map[string]any {
 }
 
 type ConfirmationReceipt struct {
-	ReceiptID               string         `json:"receiptId"`
-	RequestID               string         `json:"requestId"`
-	Status                  string         `json:"status"`
-	Artifacts               []any          `json:"artifacts,omitempty"`
-	Decision                any            `json:"decision,omitempty"`
-	EvidenceRecords         []any          `json:"evidenceRecords,omitempty"`
-	SatisfiedEvidenceBranch any            `json:"satisfiedEvidenceBranch,omitempty"`
-	CreatedAt               *uint64        `json:"createdAt,omitempty"`
-	Attestation             map[string]any `json:"attestation,omitempty"`
-	ResponseToken           *string        `json:"responseToken,omitempty"`
+	ReceiptID               string                          `json:"receiptId"`
+	RequestID               string                          `json:"requestId"`
+	Status                  string                          `json:"status"`
+	Artifacts               []any                           `json:"artifacts,omitempty"`
+	Decision                any                             `json:"decision,omitempty"`
+	EvidenceRecords         []any                           `json:"evidenceRecords,omitempty"`
+	SatisfiedEvidenceBranch any                             `json:"satisfiedEvidenceBranch,omitempty"`
+	CreatedAt               *uint64                         `json:"createdAt,omitempty"`
+	Attestation             map[string]any                  `json:"attestation,omitempty"`
+	EncryptedResponses      []EncryptedConfirmationResponse `json:"encryptedResponses,omitempty"`
+}
+
+type EncryptedConfirmationResponse struct {
+	Format       string `json:"format"`
+	KeyID        string `json:"keyId"`
+	Alg          string `json:"alg"`
+	Enc          string `json:"enc"`
+	ContentType  string `json:"contentType"`
+	EncryptedKey string `json:"encryptedKey"`
+	Nonce        string `json:"nonce"`
+	Ciphertext   string `json:"ciphertext"`
 }
 
 type VerifiedConfirmationReceipt struct {
@@ -768,7 +781,7 @@ func VerifyConfirmationResponseToken(token string, jwks JWKS, input VerifyConfir
 	return VerifiedConfirmationResponse{Header: header, Claims: claims}, nil
 }
 
-func VerifyConfirmationReceipt(receipt ConfirmationReceipt, jwks JWKS, input VerifyConfirmationResponseInput, replayCache ResponseReplayCache) (VerifiedConfirmationReceipt, error) {
+func VerifyConfirmationReceipt(receipt ConfirmationReceipt, recipientKeyID, recipientPrivateKeyPEM string, jwks JWKS, input VerifyConfirmationResponseInput, replayCache ResponseReplayCache) (VerifiedConfirmationReceipt, error) {
 	hash, _ := receipt.Attestation["signed_payload_hash"].(string)
 	if hash == "" {
 		return VerifiedConfirmationReceipt{}, ErrMissingSignedPayloadHash
@@ -776,10 +789,11 @@ func VerifyConfirmationReceipt(receipt ConfirmationReceipt, jwks JWKS, input Ver
 	if !strings.HasPrefix(hash, "sha256:") {
 		return VerifiedConfirmationReceipt{}, ErrInvalidSignedPayloadHash
 	}
-	if receipt.ResponseToken == nil {
-		return VerifiedConfirmationReceipt{}, ErrMissingResponseToken
+	responseToken, err := DecryptConfirmationResponseToken(receipt, recipientKeyID, recipientPrivateKeyPEM)
+	if err != nil {
+		return VerifiedConfirmationReceipt{}, err
 	}
-	response, err := VerifyConfirmationResponseToken(*receipt.ResponseToken, jwks, input, replayCache)
+	response, err := VerifyConfirmationResponseToken(responseToken, jwks, input, replayCache)
 	if err != nil {
 		return VerifiedConfirmationReceipt{}, err
 	}
@@ -787,6 +801,65 @@ func VerifyConfirmationReceipt(receipt ConfirmationReceipt, jwks JWKS, input Ver
 		return VerifiedConfirmationReceipt{}, ErrReceiptIDMismatch
 	}
 	return VerifiedConfirmationReceipt{Receipt: receipt, Response: response}, nil
+}
+
+func DecryptConfirmationResponseToken(receipt ConfirmationReceipt, recipientKeyID, recipientPrivateKeyPEM string) (string, error) {
+	var encrypted *EncryptedConfirmationResponse
+	for i := range receipt.EncryptedResponses {
+		if receipt.EncryptedResponses[i].KeyID == recipientKeyID {
+			encrypted = &receipt.EncryptedResponses[i]
+			break
+		}
+	}
+	if encrypted == nil {
+		return "", fmt.Errorf("receipt is missing encrypted response for key %s", recipientKeyID)
+	}
+	if encrypted.Format != "confirm-encrypted-response/v1" || encrypted.Alg != "RSA-OAEP-256" ||
+		encrypted.Enc != "A256GCM" || encrypted.ContentType != "application/json" {
+		return "", errors.New("unsupported encrypted response format")
+	}
+	privateKey, err := parseRSAPrivateKey(recipientPrivateKeyPEM)
+	if err != nil {
+		return "", err
+	}
+	encryptedKey, err := base64.RawURLEncoding.DecodeString(encrypted.EncryptedKey)
+	if err != nil {
+		return "", err
+	}
+	nonce, err := base64.RawURLEncoding.DecodeString(encrypted.Nonce)
+	if err != nil {
+		return "", err
+	}
+	ciphertext, err := base64.RawURLEncoding.DecodeString(encrypted.Ciphertext)
+	if err != nil {
+		return "", err
+	}
+	cek, err := rsa.DecryptOAEP(sha256.New(), rand.Reader, privateKey, encryptedKey, nil)
+	if err != nil {
+		return "", errors.New("encrypted response decryption failed")
+	}
+	block, err := aes.NewCipher(cek)
+	if err != nil {
+		return "", errors.New("encrypted response decryption failed")
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return "", errors.New("encrypted response decryption failed")
+	}
+	plaintext, err := aead.Open(nil, nonce, ciphertext, nil)
+	if err != nil {
+		return "", errors.New("encrypted response decryption failed")
+	}
+	var payload struct {
+		ResponseToken string `json:"responseToken"`
+	}
+	if err := json.Unmarshal(plaintext, &payload); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(payload.ResponseToken) == "" {
+		return "", ErrMissingResponseToken
+	}
+	return payload.ResponseToken, nil
 }
 
 func parseRSAPrivateKey(privateKeyPEM string) (*rsa.PrivateKey, error) {

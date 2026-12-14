@@ -3,6 +3,8 @@ package confirm
 import (
 	"context"
 	"crypto"
+	"crypto/aes"
+	"crypto/cipher"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -198,20 +200,27 @@ func TestVerifyConfirmationResponseTokenChecksClaimsOriginAndReplay(t *testing.T
 	}
 }
 
-func TestVerifyConfirmationReceiptChecksResponseTokenAndReceiptID(t *testing.T) {
+func TestVerifyConfirmationReceiptDecryptsAndChecksReceiptID(t *testing.T) {
 	privateKey := testPrivateKey(t)
 	kid := "signing_1"
+	recipientKey := testPrivateKey(t)
 	token := signTestJWT(t, privateKey, kid, map[string]any{
 		"iss": "https://confirm.example.com", "aud": "app_123", "request_id": "cr_123", "receipt_id": "rcpt_123",
 		"workflow_template_id": TightConfirmWorkflow, "decision": "confirmed", "exp": 4_102_444_800,
 		"jti": "jti_123", "requester_origin": "https://requester.example.com",
 	})
 	jwks := JWKS{Keys: []JWK{testJWK(&privateKey.PublicKey, kid)}}
+	encrypted, err := encryptTestConfirmationResponse(t, token, "requester_key", &recipientKey.PublicKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privateKeyPEM := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(recipientKey)})
 	receipt := ConfirmationReceipt{
 		ReceiptID: "rcpt_123", RequestID: "cr_123", Status: "confirmed",
-		Attestation: map[string]any{"signed_payload_hash": "sha256:abc123"}, ResponseToken: &token,
+		Attestation:        map[string]any{"signed_payload_hash": "sha256:abc123"},
+		EncryptedResponses: []EncryptedConfirmationResponse{encrypted},
 	}
-	verified, err := VerifyConfirmationReceipt(receipt, jwks, VerifyConfirmationResponseInput{
+	verified, err := VerifyConfirmationReceipt(receipt, "requester_key", string(privateKeyPEM), jwks, VerifyConfirmationResponseInput{
 		Issuer: strptr("https://confirm.example.com"), Audience: strptr("app_123"), RequesterOrigin: strptr("https://requester.example.com"),
 		Now: u64ptr(1_700_000_100), RequireConfirmed: true,
 	}, NewMemoryResponseReplayCache())
@@ -222,10 +231,46 @@ func TestVerifyConfirmationReceiptChecksResponseTokenAndReceiptID(t *testing.T) 
 		t.Fatalf("verified = %#v", verified)
 	}
 	receipt.ReceiptID = "rcpt_other"
-	_, err = VerifyConfirmationReceipt(receipt, jwks, VerifyConfirmationResponseInput{Now: u64ptr(1_700_000_100), RequireConfirmed: true}, nil)
+	_, err = VerifyConfirmationReceipt(receipt, "requester_key", string(privateKeyPEM), jwks, VerifyConfirmationResponseInput{Now: u64ptr(1_700_000_100), RequireConfirmed: true}, nil)
 	if !errors.Is(err, ErrReceiptIDMismatch) {
 		t.Fatalf("mismatch err = %v", err)
 	}
+}
+
+func encryptTestConfirmationResponse(t *testing.T, token, keyID string, publicKey *rsa.PublicKey) (EncryptedConfirmationResponse, error) {
+	t.Helper()
+	cek := make([]byte, 32)
+	if _, err := rand.Read(cek); err != nil {
+		return EncryptedConfirmationResponse{}, err
+	}
+	block, err := aes.NewCipher(cek)
+	if err != nil {
+		return EncryptedConfirmationResponse{}, err
+	}
+	aead, err := cipher.NewGCM(block)
+	if err != nil {
+		return EncryptedConfirmationResponse{}, err
+	}
+	nonce := make([]byte, aead.NonceSize())
+	if _, err := rand.Read(nonce); err != nil {
+		return EncryptedConfirmationResponse{}, err
+	}
+	plaintext, err := json.Marshal(map[string]string{"responseToken": token, "receiptId": "rcpt_123"})
+	if err != nil {
+		return EncryptedConfirmationResponse{}, err
+	}
+	ciphertext := aead.Seal(nil, nonce, plaintext, nil)
+	encryptedKey, err := rsa.EncryptOAEP(sha256.New(), rand.Reader, publicKey, cek, nil)
+	if err != nil {
+		return EncryptedConfirmationResponse{}, err
+	}
+	return EncryptedConfirmationResponse{
+		Format: "confirm-encrypted-response/v1", KeyID: keyID, Alg: "RSA-OAEP-256",
+		Enc: "A256GCM", ContentType: "application/json",
+		EncryptedKey: base64.RawURLEncoding.EncodeToString(encryptedKey),
+		Nonce:        base64.RawURLEncoding.EncodeToString(nonce),
+		Ciphertext:   base64.RawURLEncoding.EncodeToString(ciphertext),
+	}, nil
 }
 
 func TestSubmitConfirmationRequestPostsSignedBodyAndHeaders(t *testing.T) {

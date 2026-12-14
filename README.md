@@ -22,6 +22,11 @@ Run `make check` to validate all three components, or `make check-rust`, `make c
 
 For agent-assisted integration work, see the [use-confirm-sdk skill](.codex/skills/use-confirm-sdk/SKILL.md).
 
+For Confirm sign-in, use the shared [receipt-ID contract](docs/contracts/confirm.md):
+the redirect carries a receipt ID, and the backend fetches the receipt,
+decrypts its response for the registered requester key, then verifies the
+Confirm-signed JWT. The response token and evidence never belong in the URL.
+
 The RBAC clients submit authenticated messages to `POST /api/v1/msg`, encoding request and
 response bodies as base64 JSON. See the
 [RBAC message transport contract](docs/contracts/rbac.md),

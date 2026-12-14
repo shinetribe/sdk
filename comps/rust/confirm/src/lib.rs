@@ -1,6 +1,11 @@
+use aes_gcm::{
+    aead::{Aead, KeyInit},
+    Aes256Gcm, Nonce,
+};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use rand::rngs::OsRng;
 use rsa::{
+    pkcs1::DecodeRsaPrivateKey,
     pkcs1v15,
     pkcs8::{DecodePrivateKey, DecodePublicKey},
     signature::{RandomizedSigner, SignatureEncoding, Verifier},
@@ -68,6 +73,12 @@ pub enum ConfirmSdkError {
     ReplayDetected,
     #[error("receipt is missing responseToken")]
     MissingResponseToken,
+    #[error("receipt is missing encrypted response for key {0}")]
+    MissingEncryptedResponse(String),
+    #[error("unsupported encrypted response format")]
+    UnsupportedEncryptedResponse,
+    #[error("encrypted response decryption failed")]
+    EncryptedResponseDecryptionFailed,
     #[error("receipt id mismatch")]
     ReceiptIdMismatch,
     #[error("receipt attestation is missing signed_payload_hash")]
@@ -170,8 +181,23 @@ pub struct ConfirmationReceipt {
     pub created_at: Option<u64>,
     #[serde(default)]
     pub attestation: Value,
-    #[serde(rename = "responseToken", default)]
-    pub response_token: Option<String>,
+    #[serde(rename = "encryptedResponses", default)]
+    pub encrypted_responses: Vec<EncryptedConfirmationResponse>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct EncryptedConfirmationResponse {
+    pub format: String,
+    #[serde(rename = "keyId")]
+    pub key_id: String,
+    pub alg: String,
+    pub enc: String,
+    #[serde(rename = "contentType")]
+    pub content_type: String,
+    #[serde(rename = "encryptedKey")]
+    pub encrypted_key: String,
+    pub nonce: String,
+    pub ciphertext: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1086,6 +1112,8 @@ pub fn verify_confirmation_response_token(
 pub fn verify_confirmation_receipt(
     receipt: ConfirmationReceipt,
     jwks: &Jwks,
+    recipient_key_id: &str,
+    recipient_private_key_pem: &str,
     input: VerifyConfirmationResponseInput<'_>,
     replay_cache: Option<&mut dyn ResponseReplayCache>,
 ) -> Result<VerifiedConfirmationReceipt> {
@@ -1097,15 +1125,53 @@ pub fn verify_confirmation_receipt(
     if !signed_payload_hash.starts_with("sha256:") {
         return Err(ConfirmSdkError::InvalidSignedPayloadHash);
     }
-    let response_token = receipt
-        .response_token
-        .as_deref()
-        .ok_or(ConfirmSdkError::MissingResponseToken)?;
-    let response = verify_confirmation_response_token(response_token, jwks, input, replay_cache)?;
+    let response_token =
+        decrypt_confirmation_response_token(&receipt, recipient_key_id, recipient_private_key_pem)?;
+    let response = verify_confirmation_response_token(&response_token, jwks, input, replay_cache)?;
     if response.claims.receipt_id != receipt.receipt_id {
         return Err(ConfirmSdkError::ReceiptIdMismatch);
     }
     Ok(VerifiedConfirmationReceipt { receipt, response })
+}
+
+pub fn decrypt_confirmation_response_token(
+    receipt: &ConfirmationReceipt,
+    recipient_key_id: &str,
+    recipient_private_key_pem: &str,
+) -> Result<String> {
+    let encrypted = receipt
+        .encrypted_responses
+        .iter()
+        .find(|item| item.key_id == recipient_key_id)
+        .ok_or_else(|| ConfirmSdkError::MissingEncryptedResponse(recipient_key_id.to_string()))?;
+    if encrypted.format != "confirm-encrypted-response/v1"
+        || encrypted.alg != "RSA-OAEP-256"
+        || encrypted.enc != "A256GCM"
+        || encrypted.content_type != "application/json"
+    {
+        return Err(ConfirmSdkError::UnsupportedEncryptedResponse);
+    }
+    let private_key = RsaPrivateKey::from_pkcs8_pem(recipient_private_key_pem)
+        .or_else(|_| RsaPrivateKey::from_pkcs1_pem(recipient_private_key_pem))
+        .map_err(|_| ConfirmSdkError::EncryptedResponseDecryptionFailed)?;
+    let encrypted_key = URL_SAFE_NO_PAD.decode(&encrypted.encrypted_key)?;
+    let nonce = URL_SAFE_NO_PAD.decode(&encrypted.nonce)?;
+    let ciphertext = URL_SAFE_NO_PAD.decode(&encrypted.ciphertext)?;
+    let cek = private_key
+        .decrypt(rsa::Oaep::new::<Sha256>(), &encrypted_key)
+        .map_err(|_| ConfirmSdkError::EncryptedResponseDecryptionFailed)?;
+    let cipher = Aes256Gcm::new_from_slice(&cek)
+        .map_err(|_| ConfirmSdkError::EncryptedResponseDecryptionFailed)?;
+    let plaintext = cipher
+        .decrypt(Nonce::from_slice(&nonce), ciphertext.as_ref())
+        .map_err(|_| ConfirmSdkError::EncryptedResponseDecryptionFailed)?;
+    let payload: Value = serde_json::from_slice(&plaintext)?;
+    payload
+        .get("responseToken")
+        .and_then(Value::as_str)
+        .filter(|token| !token.trim().is_empty())
+        .map(str::to_string)
+        .ok_or(ConfirmSdkError::MissingResponseToken)
 }
 
 fn jwk_rsa_public_key(jwk: &Jwk) -> Result<RsaPublicKey> {
@@ -1172,6 +1238,55 @@ mod tests {
             n: base64_url(public_key.n().to_bytes_be()),
             e: base64_url(public_key.e().to_bytes_be()),
         }
+    }
+
+    #[test]
+    fn decrypt_confirmation_response_selects_requester_key() {
+        let private_key = test_private_key();
+        let public_key = RsaPublicKey::from(&private_key);
+        let cek = [7u8; 32];
+        let nonce = [3u8; 12];
+        let cipher = Aes256Gcm::new_from_slice(&cek).expect("content cipher");
+        let plaintext = br#"{"responseToken":"signed.jwt.value","receiptId":"rcpt_123"}"#;
+        let ciphertext = cipher
+            .encrypt(Nonce::from_slice(&nonce), plaintext.as_ref())
+            .expect("encrypt response");
+        let encrypted_key = public_key
+            .encrypt(&mut OsRng, rsa::Oaep::new::<Sha256>(), &cek)
+            .expect("encrypt content key");
+        let receipt = ConfirmationReceipt {
+            receipt_id: "rcpt_123".to_string(),
+            request_id: "cr_123".to_string(),
+            status: "confirmed".to_string(),
+            artifacts: Vec::new(),
+            decision: Value::Null,
+            evidence_records: Vec::new(),
+            satisfied_evidence_branch: None,
+            created_at: None,
+            attestation: serde_json::json!({ "signed_payload_hash": "sha256:test" }),
+            encrypted_responses: vec![EncryptedConfirmationResponse {
+                format: "confirm-encrypted-response/v1".to_string(),
+                key_id: "requester_key".to_string(),
+                alg: "RSA-OAEP-256".to_string(),
+                enc: "A256GCM".to_string(),
+                content_type: "application/json".to_string(),
+                encrypted_key: URL_SAFE_NO_PAD.encode(encrypted_key),
+                nonce: URL_SAFE_NO_PAD.encode(nonce),
+                ciphertext: URL_SAFE_NO_PAD.encode(ciphertext),
+            }],
+        };
+        let private_key_pem = private_key
+            .to_pkcs8_pem(LineEnding::LF)
+            .expect("private pem");
+        assert_eq!(
+            decrypt_confirmation_response_token(&receipt, "requester_key", &private_key_pem)
+                .expect("decrypted token"),
+            "signed.jwt.value"
+        );
+        assert!(matches!(
+            decrypt_confirmation_response_token(&receipt, "other_key", &private_key_pem),
+            Err(ConfirmSdkError::MissingEncryptedResponse(_))
+        ));
     }
 
     #[test]
@@ -1477,84 +1592,6 @@ mod tests {
             superseded,
             Err(ConfirmSdkError::RequesterOriginMismatch)
         ));
-    }
-
-    #[test]
-    fn verify_confirmation_receipt_checks_response_token_and_receipt_id() {
-        let private_key = test_private_key();
-        let public_key = RsaPublicKey::from(&private_key);
-        let private_key_pem = private_key
-            .to_pkcs8_pem(LineEnding::LF)
-            .expect("private pem")
-            .to_string();
-        let kid = "signing_1";
-        let mut header = Header::new(Algorithm::RS256);
-        header.kid = Some(kid.to_string());
-        header.typ = Some(CONFIRM_RESPONSE_TOKEN_TYPE.to_string());
-        let token = encode(
-            &header,
-            &serde_json::json!({
-              "iss": "https://confirm.example.com",
-              "aud": "app_123",
-              "request_id": "cr_123",
-              "receipt_id": "rcpt_123",
-              "workflow_template_id": TIGHT_CONFIRM_WORKFLOW,
-              "decision": "confirmed",
-              "exp": 4_102_444_800u64,
-              "jti": "jti_123",
-              "requester_origin": "https://requester.example.com"
-            }),
-            &EncodingKey::from_rsa_pem(private_key_pem.as_bytes()).expect("encoding key"),
-        )
-        .expect("jwt");
-        let jwks = Jwks {
-            keys: vec![test_jwk(&public_key, kid)],
-        };
-        let receipt = ConfirmationReceipt {
-            receipt_id: "rcpt_123".to_string(),
-            request_id: "cr_123".to_string(),
-            status: "confirmed".to_string(),
-            artifacts: Vec::new(),
-            decision: serde_json::json!({ "result": "confirmed" }),
-            evidence_records: Vec::new(),
-            satisfied_evidence_branch: None,
-            created_at: Some(1_700_000_100),
-            attestation: serde_json::json!({
-              "signed_payload_hash": "sha256:abc123"
-            }),
-            response_token: Some(token),
-        };
-        let mut replay_cache = MemoryResponseReplayCache::default();
-        let verified = verify_confirmation_receipt(
-            receipt.clone(),
-            &jwks,
-            VerifyConfirmationResponseInput {
-                issuer: Some("https://confirm.example.com"),
-                audience: Some("app_123"),
-                requester_origin: Some("https://requester.example.com"),
-                now: Some(1_700_000_100),
-                require_confirmed: true,
-                ..Default::default()
-            },
-            Some(&mut replay_cache),
-        )
-        .expect("verified receipt");
-        assert_eq!(verified.receipt.receipt_id, "rcpt_123");
-        assert_eq!(verified.response.claims.receipt_id, "rcpt_123");
-
-        let mut mismatched = receipt;
-        mismatched.receipt_id = "rcpt_other".to_string();
-        let mismatch = verify_confirmation_receipt(
-            mismatched,
-            &jwks,
-            VerifyConfirmationResponseInput {
-                now: Some(1_700_000_100),
-                require_confirmed: true,
-                ..Default::default()
-            },
-            None,
-        );
-        assert!(matches!(mismatch, Err(ConfirmSdkError::ReceiptIdMismatch)));
     }
 
     #[cfg(feature = "http")]

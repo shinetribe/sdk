@@ -1,5 +1,14 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync, createSign, createVerify } from "node:crypto";
+import {
+  constants,
+  createCipheriv,
+  createPublicKey,
+  generateKeyPairSync,
+  createSign,
+  createVerify,
+  publicEncrypt,
+  randomBytes,
+} from "node:crypto";
 import test from "node:test";
 import {
   base64Url,
@@ -166,6 +175,7 @@ test("verify confirmation response token checks claims origin and replay", () =>
 
 test("verify confirmation receipt checks response token and receipt id", () => {
   const { privateKeyPem, publicJwk } = testKeyPair();
+  const { privateKeyPem: recipientPrivateKeyPem, publicJwk: recipientPublicJwk } = testKeyPair();
   const token = signTestJwt(privateKeyPem, "signing_1", {
     iss: "https://confirm.example.com",
     aud: "app_123",
@@ -177,14 +187,14 @@ test("verify confirmation receipt checks response token and receipt id", () => {
     jti: "jti_123",
     requester_origin: "https://requester.example.com",
   });
-  const receipt = {
+  const receipt: Parameters<typeof verifyConfirmationReceipt>[0] = {
     receiptId: "rcpt_123",
     requestId: "cr_123",
     status: "confirmed",
     attestation: { signed_payload_hash: "sha256:abc123" },
-    responseToken: token,
+    encryptedResponses: [encryptTestConfirmationResponse(token, "requester_key", recipientPublicJwk)],
   };
-  const verified = verifyConfirmationReceipt(receipt, { keys: [publicJwk] }, {
+  const verified = verifyConfirmationReceipt(receipt, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, {
     issuer: "https://confirm.example.com",
     audience: "app_123",
     requesterOrigin: "https://requester.example.com",
@@ -195,10 +205,39 @@ test("verify confirmation receipt checks response token and receipt id", () => {
   assert.equal(verified.response.claims.receipt_id, "rcpt_123");
 
   assert.throws(
-    () => verifyConfirmationReceipt({ ...receipt, receiptId: "rcpt_other" }, { keys: [publicJwk] }, { now: 1_700_000_100, requireConfirmed: true }),
+    () => verifyConfirmationReceipt({ ...receipt, receiptId: "rcpt_other" }, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, { now: 1_700_000_100, requireConfirmed: true }),
     (error) => error instanceof ConfirmSdkError && error.code === "receipt_id_mismatch",
   );
 });
+
+function encryptTestConfirmationResponse(token: string, keyId: string, publicJwk: Jwk) {
+  const cek = randomBytes(32);
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", cek, nonce);
+  const plaintext = Buffer.from(JSON.stringify({ responseToken: token, receiptId: "rcpt_123" }));
+  const ciphertext = Buffer.concat([cipher.update(plaintext), cipher.final(), cipher.getAuthTag()]);
+  const encryptedKey = publicEncrypt(
+    {
+      key: createPublicKey({
+        key: { kty: "RSA", n: publicJwk.n, e: publicJwk.e },
+        format: "jwk",
+      }),
+      padding: constants.RSA_PKCS1_OAEP_PADDING,
+      oaepHash: "sha256",
+    },
+    cek,
+  );
+  return {
+    format: "confirm-encrypted-response/v1",
+    keyId,
+    alg: "RSA-OAEP-256",
+    enc: "A256GCM",
+    contentType: "application/json",
+    encryptedKey: encryptedKey.toString("base64url"),
+    nonce: nonce.toString("base64url"),
+    ciphertext: ciphertext.toString("base64url"),
+  };
+}
 
 test("submit confirmation request posts signed body and headers", async () => {
   const requests: Array<{ url: string; init: RequestInit | undefined }> = [];

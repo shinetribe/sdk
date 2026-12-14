@@ -8,6 +8,7 @@ Current scope:
 - canonical JSON and `sha256:<base64url>` request body hashes
 - `confirm-request-v1` signing with RS256
 - registered-origin binding through `x-confirm-origin`
+- encrypted receipt-response decryption using the requester's registered key
 - `confirm-response+jwt` verification against Confirm JWKS
 - replay-cache interface keyed by response `jti` and receipt id
 - HTTP helpers using `fetch`
@@ -41,3 +42,25 @@ const signed = signConfirmationRequest({
 
 // POST signed.body to /v1/confirmation-requests with signed.headers.
 ```
+
+For a receipt-ID callback, fetch the receipt on the backend and verify it with
+the matching requester key:
+
+```ts
+const { receipt } = await confirmClient.getConfirmationReceipt(receiptId);
+const verified = verifyConfirmationReceipt(
+  receipt,
+  "requester-key-1",
+  requesterPrivateKeyPem,
+  jwks,
+  {
+    issuer: "https://confirm.example.com",
+    audience: "rbac",
+    requesterOrigin: "https://rbac.example.com",
+    requireConfirmed: true,
+  },
+  replayCache,
+);
+```
+
+Use a persistent replay cache in a multi-process service.

@@ -6,3 +6,6 @@ For each capability, record the owning service, consumer workflow, operation and
 
 The [RBAC message transport contract](rbac.md) is the first service contract
 implemented in the SDK.
+
+The [Confirm requester receipt contract](confirm.md) documents the receipt-ID
+sign-in flow and the shared response decryption and verification rules.
