@@ -773,18 +773,47 @@ pub struct IdentityConfirmationRequestInput {
     pub metadata: Option<Value>,
 }
 
+#[derive(Clone, Debug, Default)]
+pub struct IdentityConfirmationRequestOptions {
+    pub audiences: Option<Value>,
+    pub disclosure_policy: Option<Value>,
+    pub evidence_policy: Option<Value>,
+    pub notification_policy: Option<Value>,
+    pub completion_delivery: Option<Value>,
+}
+
 pub fn create_login_confirmation_request(input: IdentityConfirmationRequestInput) -> Result<Value> {
+    create_login_confirmation_request_with_options(
+        input,
+        IdentityConfirmationRequestOptions::default(),
+    )
+}
+
+pub fn create_login_confirmation_request_with_options(
+    input: IdentityConfirmationRequestInput,
+    options: IdentityConfirmationRequestOptions,
+) -> Result<Value> {
     let prompt = input.prompt.clone().unwrap_or_else(|| {
         format!(
             "You would like to share your identity with {}.",
             input.app_name
         )
     });
-    identity_confirmation_request(input, "login_prompt", &prompt)
+    identity_confirmation_request(input, "login_prompt", &prompt, options)
 }
 
 pub fn create_session_refresh_confirmation_request(
     input: IdentityConfirmationRequestInput,
+) -> Result<Value> {
+    create_session_refresh_confirmation_request_with_options(
+        input,
+        IdentityConfirmationRequestOptions::default(),
+    )
+}
+
+pub fn create_session_refresh_confirmation_request_with_options(
+    input: IdentityConfirmationRequestInput,
+    options: IdentityConfirmationRequestOptions,
 ) -> Result<Value> {
     let prompt = input.prompt.clone().unwrap_or_else(|| {
         input
@@ -798,13 +827,14 @@ pub fn create_session_refresh_confirmation_request(
             })
             .unwrap_or_else(|| format!("You wish to resume your session with {}.", input.app_name))
     });
-    identity_confirmation_request(input, "session_refresh_prompt", &prompt)
+    identity_confirmation_request(input, "session_refresh_prompt", &prompt, options)
 }
 
 fn identity_confirmation_request(
     input: IdentityConfirmationRequestInput,
     artifact_id: &str,
     prompt: &str,
+    options: IdentityConfirmationRequestOptions,
 ) -> Result<Value> {
     confirmation_request_body(ConfirmationRequestInput {
         account_id: input.account_id,
@@ -821,11 +851,11 @@ fn identity_confirmation_request(
         }],
         expires_at: input.expires_at,
         workflow_template_id: TIGHT_CONFIRM_WORKFLOW.to_string(),
-        audiences: None,
-        disclosure_policy: None,
-        evidence_policy: None,
-        notification_policy: None,
-        completion_delivery: None,
+        audiences: options.audiences,
+        disclosure_policy: options.disclosure_policy,
+        evidence_policy: options.evidence_policy,
+        notification_policy: options.notification_policy,
+        completion_delivery: options.completion_delivery,
         metadata: input.metadata,
     })
 }

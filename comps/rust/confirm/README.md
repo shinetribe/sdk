@@ -47,6 +47,10 @@ let signed = sign_confirmation_request(SignConfirmationRequestInput {
 // POST signed.body to /v1/confirmation-requests with signed.headers.
 ```
 
+The login and session-refresh builders accept `IdentityConfirmationRequestOptions`
+when an integration needs to set audience, disclosure, evidence, notification, or
+completion-delivery policies. The original builder functions use Confirm's defaults.
+
 ## Verify An Inbound Request Signature
 
 ```rust
