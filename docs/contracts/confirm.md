@@ -24,8 +24,20 @@ shape and cryptographic rules in Rust, Go, and TypeScript.
 6. It validates the JWT signature against Confirm's JWKS and validates the
    expected issuer, audience, workflow, confirmed decision, expiry, requester
    origin, request ID, and receipt ID.
-7. The application atomically records the receipt ID and JWT `jti` as consumed
-   before creating its local session.
+7. The application matches the signed request ID to the unused browser-bound
+   pending flow. It consumes that flow and inserts a unique receipt claim in
+   one durable transaction before creating or refreshing its local session.
+
+Scope receipt uniqueness to the verified Confirm issuer, requester ID, and
+receipt ID. Share the store across all replicas of the requester. Key rotation
+and distinct JWT IDs do not change a receipt's identity. The JWT `jti` can be
+recorded as a separate per-token replay check in the same transaction.
+
+Retain each consumed receipt for at least the signed response token lifetime
+(`exp - iat`). A conservative deadline is the later of signed expiry or
+verification time plus the greater of the signed lifetime and the configured
+retention minimum. Allow for clock skew when expiring claims. Confirm's
+service default is 900 seconds and deployments may override it.
 
 The redirect carries the receipt ID, never the response token or evidence.
 The current `GET /v1/confirmation-receipts/{receipt_id}` handler does not

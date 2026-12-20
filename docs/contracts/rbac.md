@@ -40,3 +40,26 @@ and cancellation errors remain transport errors.
 The transport does not retry requests automatically. Callers may safely retry
 only when the message operation's own contract defines idempotent behavior.
 The SDK does not infer or alter authorization identities.
+
+## Authorize one operation
+
+Use `AuthorizationClient` with an RBAC HTTPS origin, the provisioned sender
+ID, and an RBAC app JWT. The caller supplies a unique message ID and derives
+`domainId`, `subjectId`, `action`, and `resourceId` on the server. The receiver
+derives the actor from verified authentication, checks the actor's
+`access.check` in the requested domain over the requested resource, and then
+evaluates the subject and action in the same domain.
+
+The v1 reply uses a fresh response ID and carries no original request ID or
+domain echo. The direct authenticated HTTPS POST binds the reply to the call
+whose body contained the domain. Keep this exchange on the trusted RBAC path
+without intermediary response reuse. The typed clients disable redirects and
+send `Cache-Control: no-store`. They require a v1 `rbac.authorize.ok` reply from
+`rbac-api` addressed to the calling sender, exact subject/action/resource
+echoes, a nonempty policy version, and a recognized `allow` or `deny`.
+An application may enforce access only on `allow`. Denial stays distinct from
+credential, service, protocol, and transport failures. The typed client
+accepts an issued JWT. Credential redemption and renewal remain with the caller.
+
+The shared [authorization fixture](../../test/conformance/rbac-authorization.json)
+covers a v1 response and mismatches the clients must reject.

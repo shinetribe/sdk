@@ -59,35 +59,30 @@ for message types and authorization behavior.
 ### Rust
 
 ```rust,ignore
-use shinetribe_rbac_sdk::Client;
+use shinetribe_rbac_sdk::{AuthorizationClient, AuthorizationRequest, Decision};
 
-let client = Client::new(
-    "https://rbac.example",
-    bearer_token,
-);
-let message = Client::message(
-    request_id,
-    sender_id,
-    "rbac.authorize",
-    &serde_json::json!({
-        "domainId": "pay",
-        "subjectId": "pay:user:alice",
-        "action": "workspace.read",
-        "resourceId": "workspace-123"
-    }),
-)?;
-let decision: serde_json::Value = client.send(&message).await?;
+let client = AuthorizationClient::new("https://rbac.example", sender_id, bearer_token)?;
+let result = client.authorize(request_id, AuthorizationRequest {
+    domain_id: "pay",
+    subject_id: verified_subject,
+    action: "workspace.read",
+    resource_id: workspace_id,
+}).await?;
+let allowed = result.decision == Decision::Allow;
 ```
 
 ### Go
 
 ```go
-request, err := rbac.NewMessage(requestID, senderID, "rbac.authorize", body)
+client, err := rbac.NewAuthorizationClient("https://rbac.example", senderID, bearerToken)
 if err != nil {
     return err
 }
-var decision map[string]any
-err = rbac.NewClient("https://rbac.example", bearerToken).Send(ctx, request, &decision)
+result, err := client.Authorize(ctx, requestID, rbac.AuthorizationRequest{
+    DomainID: "pay", SubjectID: verifiedSubject,
+    Action: "workspace.read", ResourceID: workspaceID,
+})
+allowed := err == nil && result.Decision == rbac.Allow
 ```
 
 Import the package as `github.com/shinetribe/sdk/comps/golang/rbac`.
@@ -95,11 +90,14 @@ Import the package as `github.com/shinetribe/sdk/comps/golang/rbac`.
 ### TypeScript
 
 ```ts
-import { Client, createMessage } from "@shinetribe/rbac-sdk";
+import { AuthorizationClient } from "@shinetribe/rbac-sdk";
 
-const client = new Client({ endpoint: "https://rbac.example", bearerToken });
-const request = createMessage(requestId, senderId, "rbac.authorize", body);
-const decision = await client.send<typeof body, AuthorizationDecision>(request);
+const client = new AuthorizationClient({ origin: "https://rbac.example", senderId, bearerToken });
+const result = await client.authorize(requestId, {
+  domainId: "pay", subjectId: verifiedSubject,
+  action: "workspace.read", resourceId: workspaceId,
+});
+const allowed = result.decision === "allow";
 ```
 
 ## Enforce decisions safely

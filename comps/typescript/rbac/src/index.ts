@@ -32,6 +32,8 @@ export type FetchLike = (
     method: "POST";
     headers: Record<string, string>;
     body: string;
+    redirect?: "manual";
+    signal?: AbortSignal;
   },
 ) => Promise<FetchResponse>;
 
@@ -105,31 +107,114 @@ export class Client {
   async send<TRequest, TResponse>(
     message: Message<TRequest>,
   ): Promise<TResponse> {
-    const response = await this.fetchImpl(this.endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.options.bearerToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(message),
-    });
-    const responseBody = await response.text();
-    if (!response.ok) {
-      throw new ServiceError(response.status, responseBody);
-    }
+    return decodeBody<TResponse>(
+      await exchange(this.fetchImpl, this.endpoint, this.options.bearerToken, message),
+    );
+  }
+}
 
-    let envelope: Message;
+async function exchange(
+  requestFetch: FetchLike,
+  endpoint: string,
+  bearerToken: string,
+  message: Message,
+  authorization = false,
+): Promise<Message> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${bearerToken}`,
+    "Content-Type": "application/json",
+  };
+  if (authorization) headers["Cache-Control"] = "no-store";
+  const response = await requestFetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(message),
+    ...(authorization && {
+      redirect: "manual" as const,
+      signal: AbortSignal.timeout(10_000),
+    }),
+  });
+  const responseBody = await response.text();
+  if (!response.ok) {
+    throw new ServiceError(response.status, responseBody);
+  }
+
+  let envelope: Message;
+  try {
+    envelope = JSON.parse(responseBody) as Message;
+  } catch (error) {
+    throw new ProtocolError(`invalid RBAC response envelope: ${String(error)}`);
+  }
+  const expectedType = `${message.type_}.ok`;
+  if (envelope?.type_ !== expectedType) {
+    throw new ProtocolError(
+      `expected response type ${expectedType}, received ${envelope?.type_}`,
+    );
+  }
+  return envelope;
+}
+
+export interface AuthorizationRequest {
+  domainId: string;
+  subjectId: string;
+  action: string;
+  resourceId: string;
+}
+
+export interface AuthorizationDecision {
+  decision: "allow" | "deny";
+  policyVersion: string;
+}
+
+export interface AuthorizationClientOptions {
+  origin: string;
+  senderId: string;
+  bearerToken: string;
+  fetch?: FetchLike;
+}
+
+/** Evaluates one authorization operation over a direct HTTPS POST. */
+export class AuthorizationClient {
+  private readonly endpoint: string;
+
+  constructor(private readonly options: AuthorizationClientOptions) {
+    let origin: URL;
     try {
-      envelope = JSON.parse(responseBody) as Message;
-    } catch (error) {
-      throw new ProtocolError(`invalid RBAC response envelope: ${String(error)}`);
+      origin = new URL(options.origin);
+    } catch {
+      throw new ProtocolError("invalid RBAC authorization configuration");
     }
-    const expectedType = `${message.type_}.ok`;
-    if (envelope.type_ !== expectedType) {
-      throw new ProtocolError(
-        `expected response type ${expectedType}, received ${envelope.type_}`,
-      );
+    if (origin.protocol !== "https:" || !origin.hostname || origin.pathname !== "/" ||
+        origin.username || origin.password || /[?#]/.test(origin.href) ||
+        !options.senderId.trim() || !options.bearerToken.trim()) {
+      throw new ProtocolError("invalid RBAC authorization configuration");
     }
-    return decodeBody<TResponse>(envelope);
+    this.endpoint = `${origin.origin}/api/v1/msg`;
+  }
+
+  async authorize(requestId: string, request: AuthorizationRequest): Promise<AuthorizationDecision> {
+    const { domainId, subjectId, action, resourceId } = request;
+    if ([requestId, domainId, subjectId, action, resourceId].some(
+      (value) => typeof value !== "string" || !value.trim(),
+    )) {
+      throw new ProtocolError("invalid RBAC authorization request");
+    }
+    const message = createMessage(requestId, this.options.senderId, "rbac.authorize",
+      { domainId, subjectId, action, resourceId });
+    const response = await exchange(
+      this.options.fetch ?? fetch, this.endpoint, this.options.bearerToken, message, true,
+    );
+    if (response.version !== 1 || typeof response.id !== "string" || !response.id.trim() ||
+        response.from_id !== "rbac-api" || !Array.isArray(response.to_ids) ||
+        response.to_ids.length !== 1 || response.to_ids[0] !== this.options.senderId) {
+      throw new ProtocolError("RBAC authorization reply envelope does not match the request");
+    }
+    const reply = decodeBody<AuthorizationDecision & Partial<AuthorizationRequest>>(response);
+    if ((reply?.decision !== "allow" && reply?.decision !== "deny") ||
+        typeof reply.policyVersion !== "string" || !reply.policyVersion.trim() ||
+        reply.subjectId !== subjectId || reply.action !== action || reply.resourceId !== resourceId) {
+      throw new ProtocolError("RBAC authorization reply body does not match the request");
+    }
+    return { decision: reply.decision, policyVersion: reply.policyVersion };
   }
 }

@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "check": "npm run build && node --input-type=module -e \"import { Client, createMessage, decodeBody } from '@shinetribe/rbac-sdk'\"",
+    "check": "npm run build && node --test test/*.test.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {
