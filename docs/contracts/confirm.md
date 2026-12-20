@@ -33,6 +33,11 @@ receipt ID. Share the store across all replicas of the requester. Key rotation
 and distinct JWT IDs do not change a receipt's identity. The JWT `jti` can be
 recorded as a separate per-token replay check in the same transaction.
 
+The SDK receipt verifier compares the receipt ID to the signed claim
+before calling its optional replay cache. Pass no cache to a login flow
+that claims the receipt in its own transaction after matching the
+browser-bound pending flow.
+
 Retain each consumed receipt for at least the signed response token lifetime
 (`exp - iat`). A conservative deadline is the later of signed expiry or
 verification time plus the greater of the signed lifetime and the configured

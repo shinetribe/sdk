@@ -580,13 +580,17 @@ export function verifyConfirmationResponseToken(
   if (input.requesterOrigin !== undefined && claims.requester_origin !== input.requesterOrigin) {
     throw new ConfirmSdkError("requester_origin_mismatch", "requester origin mismatch");
   }
+  claimResponseReplay(claims, replayCache);
+  return { header, claims };
+}
+
+function claimResponseReplay(claims: ConfirmationResponseClaims, replayCache?: ResponseReplayCache): void {
   if (replayCache !== undefined) {
     if (claims.jti === undefined || claims.jti.trim().length === 0) {
       throw new ConfirmSdkError("missing_jti", "missing jti");
     }
     replayCache.checkAndStore(claims.jti, claims.receipt_id);
   }
-  return { header, claims };
 }
 
 export function verifyConfirmationReceipt(
@@ -605,10 +609,11 @@ export function verifyConfirmationReceipt(
     throw new ConfirmSdkError("invalid_signed_payload_hash", "receipt attestation signed_payload_hash is not a sha256 hash");
   }
   const responseToken = decryptConfirmationResponseToken(receipt, recipientKeyId, recipientPrivateKeyPem);
-  const response = verifyConfirmationResponseToken(responseToken, jwks, input, replayCache);
+  const response = verifyConfirmationResponseToken(responseToken, jwks, input);
   if (response.claims.receipt_id !== receipt.receiptId) {
     throw new ConfirmSdkError("receipt_id_mismatch", "receipt id mismatch");
   }
+  claimResponseReplay(response.claims, replayCache);
   return { receipt, response };
 }
 

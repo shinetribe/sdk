@@ -1058,7 +1058,7 @@ pub fn verify_confirmation_response_token(
     token: &str,
     jwks: &Jwks,
     input: VerifyConfirmationResponseInput<'_>,
-    mut replay_cache: Option<&mut dyn ResponseReplayCache>,
+    replay_cache: Option<&mut dyn ResponseReplayCache>,
 ) -> Result<VerifiedConfirmationResponse> {
     let parts = token.split('.').collect::<Vec<_>>();
     if parts.len() != 3 {
@@ -1128,7 +1128,15 @@ pub fn verify_confirmation_response_token(
     {
         return Err(ConfirmSdkError::RequesterOriginMismatch);
     }
-    if let Some(cache) = replay_cache.as_mut() {
+    claim_response_replay(&claims, replay_cache)?;
+    Ok(VerifiedConfirmationResponse { header, claims })
+}
+
+fn claim_response_replay(
+    claims: &ConfirmationResponseClaims,
+    replay_cache: Option<&mut dyn ResponseReplayCache>,
+) -> Result<()> {
+    if let Some(cache) = replay_cache {
         let jti = claims
             .jti
             .as_deref()
@@ -1136,7 +1144,7 @@ pub fn verify_confirmation_response_token(
             .ok_or(ConfirmSdkError::MissingJti)?;
         cache.check_and_store(jti, &claims.receipt_id)?;
     }
-    Ok(VerifiedConfirmationResponse { header, claims })
+    Ok(())
 }
 
 pub fn verify_confirmation_receipt(
@@ -1157,10 +1165,11 @@ pub fn verify_confirmation_receipt(
     }
     let response_token =
         decrypt_confirmation_response_token(&receipt, recipient_key_id, recipient_private_key_pem)?;
-    let response = verify_confirmation_response_token(&response_token, jwks, input, replay_cache)?;
+    let response = verify_confirmation_response_token(&response_token, jwks, input, None)?;
     if response.claims.receipt_id != receipt.receipt_id {
         return Err(ConfirmSdkError::ReceiptIdMismatch);
     }
+    claim_response_replay(&response.claims, replay_cache)?;
     Ok(VerifiedConfirmationReceipt { receipt, response })
 }
 
@@ -1271,13 +1280,36 @@ mod tests {
     }
 
     #[test]
-    fn decrypt_confirmation_response_selects_requester_key() {
+    fn verify_confirmation_receipt_binds_receipt_before_recording_replay() {
         let private_key = test_private_key();
         let public_key = RsaPublicKey::from(&private_key);
+        let private_key_pem = private_key
+            .to_pkcs8_pem(LineEnding::LF)
+            .expect("private pem");
+        let mut header = Header::new(Algorithm::RS256);
+        header.kid = Some("fixture_signer".to_string());
+        header.typ = Some(CONFIRM_RESPONSE_TOKEN_TYPE.to_string());
+        let token = encode(
+            &header,
+            &serde_json::json!({
+                "aud": "app_123",
+                "request_id": "cr_123",
+                "receipt_id": "rcpt_123",
+                "workflow_template_id": TIGHT_CONFIRM_WORKFLOW,
+                "decision": "confirmed",
+                "exp": 4_102_444_800u64,
+                "jti": "jti_123"
+            }),
+            &EncodingKey::from_rsa_pem(private_key_pem.as_bytes()).expect("encoding key"),
+        )
+        .expect("jwt");
         let cek = [7u8; 32];
         let nonce = [3u8; 12];
         let cipher = Aes256Gcm::new_from_slice(&cek).expect("content cipher");
-        let plaintext = br#"{"responseToken":"signed.jwt.value","receiptId":"rcpt_123"}"#;
+        let plaintext = serde_json::to_vec(
+            &serde_json::json!({"responseToken": token, "receiptId": "rcpt_123"}),
+        )
+        .expect("response plaintext");
         let ciphertext = cipher
             .encrypt(Nonce::from_slice(&nonce), plaintext.as_ref())
             .expect("encrypt response");
@@ -1305,17 +1337,53 @@ mod tests {
                 ciphertext: URL_SAFE_NO_PAD.encode(ciphertext),
             }],
         };
-        let private_key_pem = private_key
-            .to_pkcs8_pem(LineEnding::LF)
-            .expect("private pem");
         assert_eq!(
             decrypt_confirmation_response_token(&receipt, "requester_key", &private_key_pem)
                 .expect("decrypted token"),
-            "signed.jwt.value"
+            token
         );
         assert!(matches!(
             decrypt_confirmation_response_token(&receipt, "other_key", &private_key_pem),
             Err(ConfirmSdkError::MissingEncryptedResponse(_))
+        ));
+        let jwks = Jwks {
+            keys: vec![test_jwk(&public_key, "fixture_signer")],
+        };
+        let input = VerifyConfirmationResponseInput {
+            audience: Some("app_123"),
+            now: Some(1_700_000_100),
+            require_confirmed: true,
+            ..Default::default()
+        };
+        let mut cache = MemoryResponseReplayCache::default();
+        let wrong_receipt = ConfirmationReceipt {
+            receipt_id: "rcpt_other".to_string(),
+            ..receipt.clone()
+        };
+        let mut verify = |receipt| {
+            verify_confirmation_receipt(
+                receipt,
+                &jwks,
+                "requester_key",
+                &private_key_pem,
+                input.clone(),
+                Some(&mut cache),
+            )
+        };
+        assert!(matches!(
+            verify(wrong_receipt),
+            Err(ConfirmSdkError::ReceiptIdMismatch)
+        ));
+        assert_eq!(
+            verify(receipt.clone())
+                .expect("matching receipt")
+                .receipt
+                .receipt_id,
+            "rcpt_123"
+        );
+        assert!(matches!(
+            verify(receipt),
+            Err(ConfirmSdkError::ReplayDetected)
         ));
     }
 
