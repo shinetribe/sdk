@@ -187,15 +187,17 @@ func validateAuthorizationResponse(response Message, senderID string, request Au
 	}
 	var reply struct {
 		AuthorizationDecision
-		SubjectID  string `json:"subjectId"`
-		Action     string `json:"action"`
-		ResourceID string `json:"resourceId"`
+		SubjectID  string  `json:"subjectId"`
+		Action     string  `json:"action"`
+		ResourceID string  `json:"resourceId"`
+		DomainID   *string `json:"domainId"`
 	}
 	if err := response.DecodeBody(&reply); err != nil {
 		return AuthorizationDecision{}, err
 	}
 	if (reply.Decision != Allow && reply.Decision != Deny) || strings.TrimSpace(reply.PolicyVersion) == "" ||
-		reply.SubjectID != request.SubjectID || reply.Action != request.Action || reply.ResourceID != request.ResourceID {
+		reply.SubjectID != request.SubjectID || reply.Action != request.Action || reply.ResourceID != request.ResourceID ||
+		(reply.DomainID != nil && *reply.DomainID != request.DomainID) {
 		return AuthorizationDecision{}, fmt.Errorf("RBAC authorization reply body does not match the request")
 	}
 	return reply.AuthorizationDecision, nil

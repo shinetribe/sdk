@@ -51,7 +51,8 @@ derives the actor from verified authentication, checks the actor's
 evaluates the subject and action in the same domain.
 
 The v1 reply uses a fresh response ID and carries no original request ID or
-domain echo. The direct authenticated HTTPS POST binds the reply to the call
+domain echo. If a response includes a domain, it must match the request.
+The direct authenticated HTTPS POST binds the reply to the call
 whose body contained the domain. Keep this exchange on the trusted RBAC path
 without intermediary response reuse. The typed clients disable redirects and
 send `Cache-Control: no-store`. They require a v1 `rbac.authorize.ok` reply from

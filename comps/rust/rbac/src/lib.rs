@@ -218,6 +218,7 @@ struct AuthorizationReply {
     subject_id: String,
     action: String,
     resource_id: String,
+    domain_id: Option<String>,
 }
 
 /// Direct HTTPS client for `rbac.authorize`. Service errors remain errors.
@@ -296,7 +297,9 @@ impl AuthorizationClient {
     }
 }
 
-fn validate_authorization_response(
+/// Validate a reply from the direct authenticated exchange for this request.
+/// The caller must bind the reply to that HTTP exchange before calling this.
+pub fn validate_authorization_response(
     response: Message,
     sender_id: &str,
     request: AuthorizationRequest<'_>,
@@ -316,6 +319,10 @@ fn validate_authorization_response(
         || reply.action != request.action
         || reply.resource_id != request.resource_id
         || reply.policy_version.trim().is_empty()
+        || reply
+            .domain_id
+            .as_deref()
+            .is_some_and(|domain| domain != request.domain_id)
     {
         return Err(Error::InvalidResponse(
             "authorization reply body does not match the request".into(),

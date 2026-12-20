@@ -33,6 +33,7 @@
     {"policyVersion": ""},
     {"subjectId": "shannahs:user:bob"},
     {"action": "account.delete"},
-    {"resourceId": "shannahs:account:bob"}
+    {"resourceId": "shannahs:account:bob"},
+    {"domainId": "other"}
   ]
 }

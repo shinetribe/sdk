@@ -212,7 +212,8 @@ export class AuthorizationClient {
     const reply = decodeBody<AuthorizationDecision & Partial<AuthorizationRequest>>(response);
     if ((reply?.decision !== "allow" && reply?.decision !== "deny") ||
         typeof reply.policyVersion !== "string" || !reply.policyVersion.trim() ||
-        reply.subjectId !== subjectId || reply.action !== action || reply.resourceId !== resourceId) {
+        reply.subjectId !== subjectId || reply.action !== action || reply.resourceId !== resourceId ||
+        (reply.domainId != null && reply.domainId !== domainId)) {
       throw new ProtocolError("RBAC authorization reply body does not match the request");
     }
     return { decision: reply.decision, policyVersion: reply.policyVersion };
