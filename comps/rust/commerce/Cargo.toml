@@ -1,0 +1,14 @@
+[package]
+name = "shinetribe-commerce-sdk"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+description = "Rust client for ShineTribe Commerce Merchant ingress"
+repository = "https://github.com/shinetribe/sdk"
+readme = "README.md"
+
+[dependencies]
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true

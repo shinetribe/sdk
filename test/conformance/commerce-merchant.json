@@ -1,0 +1,21 @@
+{
+  "checkout": {
+    "request": {"store": 1, "payer": 1, "reference": "checkout-123", "item": 1, "revision": 1, "quantity": 1},
+    "status": 200,
+    "response": {"amountMinor": 2000}
+  },
+  "balance": {
+    "request": {"store": 1, "payer": 1},
+    "status": 200,
+    "response": {"availableMinor": 1000}
+  },
+  "missingReceipt": {
+    "request": {"store": 1, "payer": 1, "reference": "checkout-123"},
+    "status": 404,
+    "response": {"error": "receipt_missing"}
+  },
+  "missingRoute": {"status": 404, "response": {"error": "route_not_found"}},
+  "denied": {"status": 403, "response": {"error": "denied"}},
+  "rejected": {"status": 409, "response": {"error": "rejected", "code": 7}},
+  "uncertain": {"status": 503, "response": {"error": "outcome_unavailable"}}
+}

@@ -9,3 +9,6 @@ implemented in the SDK.
 
 The [Confirm requester receipt contract](confirm.md) documents the receipt-ID
 sign-in flow and the shared response decryption and verification rules.
+
+The [Commerce Merchant contract](commerce.md) covers checkout, receipt recovery,
+and the payer-scoped Billing balance read.
