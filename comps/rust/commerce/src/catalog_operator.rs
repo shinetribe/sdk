@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 const SELLERS: &str = "v1/catalog/market-sellers";
 const SELLER_STATUS: &str = "v1/catalog/market-sellers/status";
 const ITEM_ASSIGNMENT: &str = "v1/catalog/market-items/assign";
+const ITEM_ASSIGNMENT_STATUS: &str = "v1/catalog/market-items/status";
 const PROPOSAL_REVIEW: &str = "v1/catalog/offer-proposals/review";
 const PENDING_PROPOSALS: &str = "v1/catalog/offer-proposals/pending";
 const APPROVALS: &str = "v1/catalog/market-offer-approvals";
@@ -17,6 +18,17 @@ pub struct CatalogOperator(PrivateOperator);
 pub struct MarketItemAssignment {
     pub store: u32,
     pub item: u8,
+    pub seller: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct MarketItemScope {
+    pub store: u32,
+    pub item: u8,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+pub struct MarketItemAssignmentStatus {
     pub seller: u32,
 }
 
@@ -139,6 +151,17 @@ impl CatalogOperator {
     /// Assign an unpublished item to an enrolled seller. The exact request can be replayed.
     pub async fn assign_market_item(&self, request: &MarketItemAssignment) -> Result<(), Error> {
         self.0.submit(ITEM_ASSIGNMENT, request).await
+    }
+
+    /// Read the assigned seller before retrying an uncertain item assignment.
+    pub async fn market_item_assignment_status(
+        &self,
+        scope: MarketItemScope,
+    ) -> Result<Option<MarketItemAssignmentStatus>, Error> {
+        self.0
+            .post(ITEM_ASSIGNMENT_STATUS, &scope)
+            .await?
+            .optional(Some("assignment_not_found"))
     }
 
     /// Read the immutable seller proposal and its recorded author before approval.

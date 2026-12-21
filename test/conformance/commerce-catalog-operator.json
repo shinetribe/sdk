@@ -47,6 +47,15 @@
     "status": 200,
     "response": {"accepted": true}
   },
+  "itemAssignment": {
+    "request": {"store": 1, "item": 4},
+    "status": 200,
+    "response": {"seller": 23}
+  },
+  "missingAssignment": {
+    "status": 404,
+    "response": {"error": "assignment_not_found"}
+  },
   "setSeller": {
     "request": {"store": 1, "installation": 5, "seller": 2, "attachmentRevision": 7, "version": 3, "enabled": true},
     "status": 200,

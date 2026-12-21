@@ -21,10 +21,10 @@ pub use authority_operator::{
     MarketSellerEnrollment, MarketSellerEnrollmentStatus,
 };
 pub use catalog_operator::{
-    CatalogOperator, MarketItemAssignment, MarketOfferApproval, MarketOfferApprovalStatus,
-    MarketOfferScope, MarketSellerRegistration, MarketSellerRegistrationStatus, MarketSellerScope,
-    OfferProposalAuthor, OfferProposalReview, OfferProposalScope, OfferProposalTerms,
-    PendingOfferProposalPage, PendingOfferProposalQuery,
+    CatalogOperator, MarketItemAssignment, MarketItemAssignmentStatus, MarketItemScope,
+    MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope, MarketSellerRegistration,
+    MarketSellerRegistrationStatus, MarketSellerScope, OfferProposalAuthor, OfferProposalReview,
+    OfferProposalScope, OfferProposalTerms, PendingOfferProposalPage, PendingOfferProposalQuery,
 };
 pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{

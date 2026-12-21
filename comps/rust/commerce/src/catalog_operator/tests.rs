@@ -85,6 +85,26 @@ fn seller_enrollment_and_item_assignment_match_the_operator_contract() {
     );
     accepted(response(&cases["enrollSeller"])).unwrap();
     accepted(response(&cases["assignItem"])).unwrap();
+    assert_eq!(
+        to_value(MarketItemScope { store: 1, item: 4 }).unwrap(),
+        cases["itemAssignment"]["request"],
+    );
+    let item_status = |scenario: &str| {
+        response(&cases[scenario])
+            .optional::<MarketItemAssignmentStatus>(Some("assignment_not_found"))
+    };
+    assert_eq!(
+        item_status("itemAssignment").unwrap(),
+        Some(MarketItemAssignmentStatus { seller: 23 })
+    );
+    assert_eq!(item_status("missingAssignment").unwrap(), None);
+    assert!(matches!(
+        item_status("denied"),
+        Err(Error::Service {
+            status: StatusCode::FORBIDDEN,
+            ..
+        })
+    ));
     let enrollment_status = |scenario: &str| {
         response(&cases[scenario])
             .optional::<MarketSellerEnrollmentStatus>(Some("seller_enrollment_not_found"))
