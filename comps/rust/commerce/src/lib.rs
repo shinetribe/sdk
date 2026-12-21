@@ -85,6 +85,7 @@ pub struct BillingSession {
     pub installation: u32,
     pub attachment_revision: u32,
     pub payer: u32,
+    pub payer_binding_revision: Option<u32>,
 }
 
 #[derive(Serialize)]

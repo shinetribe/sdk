@@ -53,6 +53,15 @@ struct Finish<'a> {
     fulfilled: bool,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PurchaseAcceptance<'a, 'terms> {
+    #[serde(flatten)]
+    purchase: &'a ApplicationPurchase<'terms>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    payer_binding_revision: Option<u32>,
+}
+
 impl Client {
     pub async fn prepare_application_purchase(
         &self,
@@ -84,8 +93,36 @@ impl Client {
         session: &str,
         purchase: &ApplicationPurchase<'_>,
     ) -> Result<Receipt, Error> {
+        self.submit_application_purchase(session, purchase, None)
+            .await
+    }
+
+    /// Accept only under the payer binding the buyer reviewed.
+    pub async fn accept_application_purchase_for_binding(
+        &self,
+        session: &str,
+        purchase: &ApplicationPurchase<'_>,
+        payer_binding_revision: u32,
+    ) -> Result<Receipt, Error> {
+        self.submit_application_purchase(session, purchase, Some(payer_binding_revision))
+            .await
+    }
+
+    async fn submit_application_purchase(
+        &self,
+        session: &str,
+        purchase: &ApplicationPurchase<'_>,
+        payer_binding_revision: Option<u32>,
+    ) -> Result<Receipt, Error> {
         let receipt: Receipt = self
-            .send("v1/application-purchases/accept", session, purchase)
+            .send(
+                "v1/application-purchases/accept",
+                session,
+                &PurchaseAcceptance {
+                    purchase,
+                    payer_binding_revision,
+                },
+            )
             .await?
             .required()?;
         if receipt.amount_minor != purchase.terms.amount_minor {

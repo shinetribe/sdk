@@ -97,7 +97,8 @@ fn checkout_and_billing_match_merchant_wire_contract() {
             actor: 1,
             installation: 2,
             attachment_revision: 3,
-            payer: 4
+            payer: 4,
+            payer_binding_revision: None,
         }
     );
     assert_eq!(

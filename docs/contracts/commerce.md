@@ -63,6 +63,13 @@ Commerce's explicit `receipt_missing` response. Denials and failures remain
 service errors. The [Market fixtures](../../test/conformance/commerce-merchant.json)
 cover accepted terms, cursor paging, and receipt lookup.
 
+### Application purchase acceptance
+
+Home accepts a purchase through `accept_application_purchase_for_binding`
+with `payerBindingRevision` from the Billing session. The revision is
+optional in session replies for compatibility with older ingress. Home
+requires it for purchase review and payment.
+
 ### Application fulfillment status
 
 `AuthorityOperator::application_fulfillment_status` posts `store`, `payer`,
