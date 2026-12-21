@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 const SELLERS: &str = "v1/catalog/market-sellers";
 const SELLER_STATUS: &str = "v1/catalog/market-sellers/status";
 const ITEM_ASSIGNMENT: &str = "v1/catalog/market-items/assign";
+const PROPOSAL_REVIEW: &str = "v1/catalog/offer-proposals/review";
 const APPROVALS: &str = "v1/catalog/market-offer-approvals";
 const APPROVAL_STATUS: &str = "v1/catalog/market-offer-approvals/status";
 
@@ -16,6 +17,40 @@ pub struct MarketItemAssignment {
     pub store: u32,
     pub item: u8,
     pub seller: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct OfferProposalScope {
+    pub store: u32,
+    pub item: u8,
+    pub revision: u32,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OfferProposalTerms {
+    pub item: u8,
+    pub seller: u32,
+    pub revision: u32,
+    pub unit_price_minor: u64,
+    pub return_window_seconds: u32,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OfferProposalAuthor {
+    pub subject: u32,
+    pub installation: u32,
+    pub attachment_revision: u32,
+    pub policy_version: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OfferProposalReview {
+    pub terms: OfferProposalTerms,
+    pub author: OfferProposalAuthor,
+    pub confirmation_limit_seconds: Option<u32>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -88,6 +123,17 @@ impl CatalogOperator {
     /// Assign an unpublished item to an enrolled seller. The exact request can be replayed.
     pub async fn assign_market_item(&self, request: &MarketItemAssignment) -> Result<(), Error> {
         self.0.submit(ITEM_ASSIGNMENT, request).await
+    }
+
+    /// Read the immutable seller proposal and its recorded author before approval.
+    pub async fn offer_proposal(
+        &self,
+        scope: OfferProposalScope,
+    ) -> Result<Option<OfferProposalReview>, Error> {
+        self.0
+            .post(PROPOSAL_REVIEW, &scope)
+            .await?
+            .optional(Some("proposal_not_found"))
     }
 
     /// Register or disable an existing Exchange seller in the reviewed installation.

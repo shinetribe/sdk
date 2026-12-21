@@ -23,6 +23,7 @@ pub use authority_operator::{
 pub use catalog_operator::{
     CatalogOperator, MarketItemAssignment, MarketOfferApproval, MarketOfferApprovalStatus,
     MarketOfferScope, MarketSellerRegistration, MarketSellerRegistrationStatus, MarketSellerScope,
+    OfferProposalAuthor, OfferProposalReview, OfferProposalScope, OfferProposalTerms,
 };
 pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{

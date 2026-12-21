@@ -9,6 +9,47 @@ const FIXTURES: &str =
     include_str!("../../../../../test/conformance/commerce-catalog-operator.json");
 
 #[test]
+fn offer_proposal_readback_keeps_exact_terms_and_author() {
+    let cases: Value = serde_json::from_str(FIXTURES).unwrap();
+    let scope = OfferProposalScope {
+        store: 1,
+        item: 4,
+        revision: 3,
+    };
+    assert_eq!(to_value(scope).unwrap(), cases["offerProposal"]["request"]);
+    let read = |scenario: &str| {
+        response(&cases[scenario]).optional::<OfferProposalReview>(Some("proposal_not_found"))
+    };
+    assert_eq!(
+        read("offerProposal").unwrap(),
+        Some(OfferProposalReview {
+            terms: OfferProposalTerms {
+                item: 4,
+                seller: 2,
+                revision: 3,
+                unit_price_minor: 800,
+                return_window_seconds: 3600,
+            },
+            author: OfferProposalAuthor {
+                subject: 3,
+                installation: 5,
+                attachment_revision: 7,
+                policy_version: 2,
+            },
+            confirmation_limit_seconds: Some(10),
+        }),
+    );
+    assert_eq!(read("missingProposal").unwrap(), None);
+    assert!(matches!(
+        read("denied"),
+        Err(Error::Service {
+            status: StatusCode::FORBIDDEN,
+            ..
+        })
+    ));
+}
+
+#[test]
 fn seller_enrollment_and_item_assignment_match_the_operator_contract() {
     let cases: Value = serde_json::from_str(FIXTURES).unwrap();
     let enrollment = MarketSellerEnrollment {
