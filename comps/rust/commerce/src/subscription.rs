@@ -306,9 +306,17 @@ impl Client {
         session: &str,
         request: &ApplicationSubscription<'_>,
     ) -> Result<SubscriptionPeriod, Error> {
-        self.send("v1/application-subscriptions/enroll", session, request)
+        let period: SubscriptionPeriod = self
+            .send("v1/application-subscriptions/enroll", session, request)
             .await?
-            .required()
+            .required()?;
+        if period.revision != request.selection.revision
+            || period.amount_minor != request.amount_minor
+            || period.start >= period.end
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(period)
     }
 
     pub async fn application_subscription_access(
