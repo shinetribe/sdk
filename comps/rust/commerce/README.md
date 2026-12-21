@@ -32,11 +32,13 @@ Use `Client::market_session`, `market_listings`, `market_checkout`,
 returns the accepted lines and seller allocations. Keep the original
 `MarketCheckout` reference and terms for recovery.
 
-Use `CatalogOperator` from a trusted operator process for seller registration
-and exact Offer approval. It takes the private server CA and the client
-certificate chain and key in PEM format. Keep the operator credential separate
-from the Market server. After an uncertain write, read back the committed
-registration or approval before deciding whether to replay the reviewed request.
+Use `AuthorityOperator::enroll_market_seller` after the seller's external
+review. Use `CatalogOperator` to assign a new item, register the account
+with the installation, and approve the exact seller proposal. Configure each
+client with its listener's private server CA and pinned client identity in PEM
+format. Keep both credentials outside the Market server. After an uncertain
+result, replay the exact enrollment or assignment. Read back the committed
+registration or approval before deciding whether to replay either of those writes.
 
 An application prepares a resource-bound purchase and retains its reference
 and exact terms. The buyer reviews and accepts those terms with their own

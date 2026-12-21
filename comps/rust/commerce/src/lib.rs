@@ -1,22 +1,25 @@
-//! Authenticated Commerce Merchant and Catalog operator clients.
+//! Authenticated Commerce Merchant, Authority, and Catalog clients.
 
 use reqwest::{StatusCode, Url, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fmt, time::Duration};
 
 mod application_purchase;
+mod authority_operator;
 mod catalog_operator;
 mod database_usage;
 mod inference;
 mod market;
+mod private_operator;
 mod subscription;
 pub use application_purchase::{
     ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
     ApplicationPurchaseState, ApplicationPurchaseTerms,
 };
+pub use authority_operator::{AuthorityOperator, MarketSellerEnrollment};
 pub use catalog_operator::{
-    CatalogOperator, MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope,
-    MarketSellerRegistration, MarketSellerRegistrationStatus, MarketSellerScope,
+    CatalogOperator, MarketItemAssignment, MarketOfferApproval, MarketOfferApprovalStatus,
+    MarketOfferScope, MarketSellerRegistration, MarketSellerRegistrationStatus, MarketSellerScope,
 };
 pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{

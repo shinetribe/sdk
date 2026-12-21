@@ -1,17 +1,21 @@
-use crate::{Error, Response, add_tls_roots, http_builder, https_origin, send_request};
-use reqwest::{Identity, Url};
+use crate::{Error, private_operator::PrivateOperator};
 use serde::{Deserialize, Serialize};
 
 const SELLERS: &str = "v1/catalog/market-sellers";
 const SELLER_STATUS: &str = "v1/catalog/market-sellers/status";
+const ITEM_ASSIGNMENT: &str = "v1/catalog/market-items/assign";
 const APPROVALS: &str = "v1/catalog/market-offer-approvals";
 const APPROVAL_STATUS: &str = "v1/catalog/market-offer-approvals/status";
 
 /// A client for the private Catalog listener using its pinned operator identity.
 #[derive(Clone)]
-pub struct CatalogOperator {
-    origin: Url,
-    http: reqwest::Client,
+pub struct CatalogOperator(PrivateOperator);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+pub struct MarketItemAssignment {
+    pub store: u32,
+    pub item: u8,
+    pub seller: u32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -78,19 +82,17 @@ pub struct MarketOfferApprovalStatus {
 impl CatalogOperator {
     /// Use the configured private CA and a PEM certificate chain and private key.
     pub fn new(origin: &str, root_pem: &[u8], identity_pem: &[u8]) -> Result<Self, Error> {
-        let origin = https_origin(origin)?;
-        let http = add_tls_roots(
-            http_builder().no_proxy().tls_built_in_root_certs(false),
-            root_pem,
-        )?;
-        let identity = Identity::from_pem(identity_pem).map_err(Error::Transport)?;
-        let http = http.identity(identity).build().map_err(Error::Transport)?;
-        Ok(Self { origin, http })
+        PrivateOperator::new(origin, root_pem, identity_pem).map(Self)
+    }
+
+    /// Assign an unpublished item to an enrolled seller. The exact request can be replayed.
+    pub async fn assign_market_item(&self, request: &MarketItemAssignment) -> Result<(), Error> {
+        self.0.submit(ITEM_ASSIGNMENT, request).await
     }
 
     /// Register or disable an existing Exchange seller in the reviewed installation.
     pub async fn set_market_seller(&self, request: &MarketSellerRegistration) -> Result<(), Error> {
-        accepted(self.post(SELLERS, request).await?)
+        self.0.submit(SELLERS, request).await
     }
 
     /// Read the last committed registration before retrying an uncertain write.
@@ -98,14 +100,15 @@ impl CatalogOperator {
         &self,
         scope: MarketSellerScope,
     ) -> Result<Option<MarketSellerRegistrationStatus>, Error> {
-        self.post(SELLER_STATUS, &scope)
+        self.0
+            .post(SELLER_STATUS, &scope)
             .await?
             .optional(Some("registration_not_found"))
     }
 
     /// Approve exact seller-authored terms and Market visibility together.
     pub async fn approve_market_offer(&self, request: &MarketOfferApproval) -> Result<(), Error> {
-        accepted(self.post(APPROVALS, request).await?)
+        self.0.submit(APPROVALS, request).await
     }
 
     /// Read the last committed approval, including one that is no longer visible.
@@ -113,26 +116,10 @@ impl CatalogOperator {
         &self,
         scope: MarketOfferScope,
     ) -> Result<Option<MarketOfferApprovalStatus>, Error> {
-        self.post(APPROVAL_STATUS, &scope)
+        self.0
+            .post(APPROVAL_STATUS, &scope)
             .await?
             .optional(Some("approval_not_found"))
-    }
-
-    async fn post(&self, path: &str, body: &impl Serialize) -> Result<Response, Error> {
-        let endpoint = self.origin.join(path).map_err(|_| Error::InvalidOrigin)?;
-        send_request(self.http.post(endpoint).json(body)).await
-    }
-}
-
-fn accepted(response: Response) -> Result<(), Error> {
-    #[derive(Deserialize)]
-    struct Acknowledgment {
-        accepted: bool,
-    }
-    if response.required::<Acknowledgment>()?.accepted {
-        Ok(())
-    } else {
-        Err(Error::InvalidResponse)
     }
 }
 

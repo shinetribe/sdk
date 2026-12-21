@@ -1,10 +1,44 @@
 use super::*;
+use crate::private_operator::accepted;
 use crate::tests::response;
+use crate::{MarketSellerEnrollment, Response};
 use reqwest::StatusCode;
 use serde_json::{Value, to_value};
 
 const FIXTURES: &str =
     include_str!("../../../../../test/conformance/commerce-catalog-operator.json");
+
+#[test]
+fn seller_enrollment_and_item_assignment_match_the_operator_contract() {
+    let cases: Value = serde_json::from_str(FIXTURES).unwrap();
+    let enrollment = MarketSellerEnrollment {
+        store: 1,
+        seller: 23,
+        approval: "review:orchard-23",
+    };
+    let assignment = MarketItemAssignment {
+        store: 1,
+        item: 4,
+        seller: 23,
+    };
+    assert_eq!(
+        to_value(enrollment).unwrap(),
+        cases["enrollSeller"]["request"]
+    );
+    assert_eq!(
+        to_value(assignment).unwrap(),
+        cases["assignItem"]["request"]
+    );
+    accepted(response(&cases["enrollSeller"])).unwrap();
+    accepted(response(&cases["assignItem"])).unwrap();
+    assert!(matches!(
+        accepted(response(&cases["conflictingEnrollment"])),
+        Err(Error::Service {
+            status: StatusCode::CONFLICT,
+            ..
+        })
+    ));
+}
 
 #[test]
 fn reviewed_seller_and_offer_revisions_match_the_catalog_contract() {

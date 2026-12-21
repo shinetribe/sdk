@@ -1,4 +1,18 @@
 {
+  "enrollSeller": {
+    "request": {"store": 1, "seller": 23, "approval": "review:orchard-23"},
+    "status": 200,
+    "response": {"accepted": true}
+  },
+  "conflictingEnrollment": {
+    "status": 409,
+    "response": {"error": "authority_rejected"}
+  },
+  "assignItem": {
+    "request": {"store": 1, "item": 4, "seller": 23},
+    "status": 200,
+    "response": {"accepted": true}
+  },
   "setSeller": {
     "request": {"store": 1, "installation": 5, "seller": 2, "attachmentRevision": 7, "version": 3, "enabled": true},
     "status": 200,
