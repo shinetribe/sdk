@@ -38,6 +38,15 @@ fn checkout_and_billing_match_merchant_wire_contract() {
         .required::<ApplicationPurchaseReview>()
         .unwrap();
     assert_eq!(review.state, ApplicationPurchaseState::Payable);
+    assert!(!review.fulfilled);
+    let mut fulfilled = application.clone();
+    fulfilled["response"]["state"] = json!("paid");
+    fulfilled["response"]["fulfilled"] = json!(true);
+    let completed = response(&fulfilled)
+        .required::<ApplicationPurchaseReview>()
+        .unwrap();
+    assert_eq!(completed.state, ApplicationPurchaseState::Paid);
+    assert!(completed.fulfilled);
     assert_eq!(
         serde_json::to_value(ApplicationPurchase {
             scope,

@@ -35,6 +35,9 @@ pub enum ApplicationPurchaseState {
 pub struct ApplicationPurchaseReview {
     pub terms: ApplicationPurchaseTerms,
     pub state: ApplicationPurchaseState,
+    /// Commerce has recorded successful provisioning for the original purchase.
+    #[serde(default)]
+    pub fulfilled: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]

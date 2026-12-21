@@ -10,6 +10,10 @@ Commerce Core owns this contract. The local implementation and its TLS proof are
 
 Store, payer, and revision are positive unsigned 32-bit integers. Item and quantity are positive unsigned 8-bit integers. Reference is the caller's stable checkout identifier. Amounts are unsigned 64-bit integers in the book's minor units. A checkout reference is bound to its store, payer, and accepted terms. Replaying the original request recovers its receipt without another debit. The balance may change before checkout and does not guarantee the next purchase is eligible.
 
+`review_application_purchase` reports a successfully provisioned purchase
+as `state: "paid"` with `fulfilled: true`. When the server omits `fulfilled`,
+the Rust client defaults it to false.
+
 `401` asks for a Merchant session. `403` denies the caller's current payer or store scope. A receipt lookup returning `404` with `error: "receipt_missing"` has no matching receipt. Other `404` responses are service errors. `409` with `error: "rejected"` and an integer `code` is a business rejection. A transport failure or `503` can leave checkout uncertain. Use the original reference to recover. The SDK performs no automatic retries and caps response reads at 4 KiB.
 
 The [conformance fixtures](../../test/conformance/commerce-merchant.json) capture the request and response examples for these operations.
