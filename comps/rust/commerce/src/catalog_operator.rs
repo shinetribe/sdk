@@ -6,6 +6,7 @@ const SELLER_STATUS: &str = "v1/catalog/market-sellers/status";
 const ITEM_ASSIGNMENT: &str = "v1/catalog/market-items/assign";
 const ITEM_ASSIGNMENT_STATUS: &str = "v1/catalog/market-items/status";
 const PROPOSAL_REVIEW: &str = "v1/catalog/offer-proposals/review";
+const PROPOSAL_STATUS: &str = "v1/catalog/offer-proposals/status";
 const PENDING_PROPOSALS: &str = "v1/catalog/offer-proposals/pending";
 const APPROVALS: &str = "v1/catalog/market-offer-approvals";
 const DECLINE: &str = "v1/catalog/market-offer-proposals/decline";
@@ -72,6 +73,20 @@ pub struct OfferProposalReview {
     pub terms: OfferProposalTerms,
     pub author: OfferProposalAuthor,
     pub confirmation_limit_seconds: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum OfferProposalState {
+    Pending,
+    Approved,
+    Declined,
+    Superseded,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+pub struct OfferProposalStatus {
+    pub state: OfferProposalState,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -179,6 +194,17 @@ impl CatalogOperator {
     ) -> Result<Option<OfferProposalReview>, Error> {
         self.0
             .post(PROPOSAL_REVIEW, &scope)
+            .await?
+            .optional(Some("proposal_not_found"))
+    }
+
+    /// Read a recorded decision independently of the proposal's current visibility.
+    pub async fn offer_proposal_status(
+        &self,
+        scope: OfferProposalScope,
+    ) -> Result<Option<OfferProposalStatus>, Error> {
+        self.0
+            .post(PROPOSAL_STATUS, &scope)
             .await?
             .optional(Some("proposal_not_found"))
     }

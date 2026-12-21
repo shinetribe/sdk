@@ -17,6 +17,7 @@ test('Market operations use the shared Commerce Merchant wire contract', async (
     ['/v1/market/receipt', fixtures.market.missingReceipt],
     ['/v1/market/orders', fixtures.market.orders],
     ['/v1/catalog/offer-proposals', fixtures.sellerOfferProposal],
+    ['/v1/catalog/offer-proposals/status', fixtures.sellerOfferProposalStatus],
   ]) {
     const client = createCommerceClient('https://merchant.example', {
       fetchRequest: async (url, request) => {

@@ -1,4 +1,9 @@
 {
+  "sellerOfferProposalStatus": {
+    "request": {"store": 1, "payer": 23, "item": 5, "revision": 1},
+    "status": 200,
+    "response": {"state": "declined"}
+  },
   "sellerOfferProposal": {
     "request": {
       "store": 1,

@@ -56,6 +56,8 @@ export interface SellerOfferProposal extends Scope {
   confirmationLimitSeconds?: number
 }
 
+export type OfferProposalState = 'pending' | 'approved' | 'declined' | 'superseded'
+
 interface MerchantContracts {
   '/v1/confirm/complete': [{ code: string; state: string }, { session: string }]
   '/v1/billing/session': [{ store: number }, MarketSession & { payer: number }]
@@ -65,6 +67,7 @@ interface MerchantContracts {
   '/v1/market/receipt': [Scope & { reference: string }, MarketReceipt]
   '/v1/market/orders': [Scope & { before: number }, { orders: MarketOrder[]; nextBefore: number | null }]
   '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
+  '/v1/catalog/offer-proposals/status': [Scope & { item: number; revision: number }, { state: OfferProposalState }]
 }
 
 const merchantRoutes = {
@@ -76,6 +79,7 @@ const merchantRoutes = {
   '/v1/market/receipt': true,
   '/v1/market/orders': true,
   '/v1/catalog/offer-proposals': true,
+  '/v1/catalog/offer-proposals/status': true,
 } satisfies Record<keyof MerchantContracts, true>
 
 interface ConfirmBrowser {

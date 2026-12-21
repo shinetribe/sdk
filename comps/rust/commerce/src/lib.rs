@@ -24,7 +24,8 @@ pub use catalog_operator::{
     CatalogOperator, MarketItemAssignment, MarketItemAssignmentStatus, MarketItemScope,
     MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope, MarketSellerRegistration,
     MarketSellerRegistrationStatus, MarketSellerScope, OfferProposalAuthor, OfferProposalReview,
-    OfferProposalScope, OfferProposalTerms, PendingOfferProposalPage, PendingOfferProposalQuery,
+    OfferProposalScope, OfferProposalState, OfferProposalStatus, OfferProposalTerms,
+    PendingOfferProposalPage, PendingOfferProposalQuery,
 };
 pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{

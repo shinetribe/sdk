@@ -1,4 +1,9 @@
 {
+  "offerProposalStatus": {
+    "request": {"store": 1, "item": 4, "revision": 3},
+    "status": 200,
+    "response": {"state": "declined"}
+  },
   "offerProposal": {
     "request": {"store": 1, "item": 4, "revision": 3},
     "status": 200,

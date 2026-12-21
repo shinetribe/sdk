@@ -17,6 +17,12 @@ fn offer_proposal_readback_keeps_exact_terms_and_author() {
         revision: 3,
     };
     assert_eq!(to_value(scope).unwrap(), cases["offerProposal"]["request"]);
+    assert_eq!(
+        to_value(scope).unwrap(),
+        cases["offerProposalStatus"]["request"]
+    );
+    let status: OfferProposalStatus = response(&cases["offerProposalStatus"]).required().unwrap();
+    assert_eq!(status.state, OfferProposalState::Declined);
     let read = |scenario: &str| {
         response(&cases[scenario]).optional::<OfferProposalReview>(Some("proposal_not_found"))
     };
