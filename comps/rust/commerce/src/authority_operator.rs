@@ -1,4 +1,4 @@
-use crate::{Error, Scope, private_operator::PrivateOperator};
+use crate::{ApplicationPurchaseTerms, Error, Scope, private_operator::PrivateOperator};
 use serde::{Deserialize, Serialize};
 
 const MARKET_SELLER_ACCOUNT: &str = "v1/authority/market/seller-account";
@@ -35,12 +35,15 @@ pub enum ApplicationFulfillmentState {
     Retired,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationFulfillmentStatus {
     pub installation: u32,
     pub attachment_revision: u32,
     pub state: ApplicationFulfillmentState,
+    /// The terms stored on the original purchase, when supplied by Authority.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub terms: Option<ApplicationPurchaseTerms>,
 }
 
 #[derive(Serialize)]
@@ -149,6 +152,7 @@ mod tests {
                 installation: 3,
                 attachment_revision: 2,
                 state: ApplicationFulfillmentState::AwaitingFulfillment,
+                terms: None,
             }),
         );
     }
