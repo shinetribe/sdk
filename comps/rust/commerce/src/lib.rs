@@ -38,6 +38,21 @@ pub struct Balance {
     pub available_minor: u64,
 }
 
+/// The current Commerce payer binding for an authenticated Merchant session.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BillingSession {
+    pub actor: u32,
+    pub installation: u32,
+    pub attachment_revision: u32,
+    pub payer: u32,
+}
+
+#[derive(Serialize)]
+struct BillingSessionLookup {
+    store: u32,
+}
+
 /// The settled amount, correlated to the request's stable reference.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -99,6 +114,11 @@ pub struct Client {
 
 impl Client {
     pub fn new(origin: &str) -> Result<Self, Error> {
+        Self::with_tls_root(origin, None)
+    }
+
+    /// Add a private trust root while retaining certificate and host checks.
+    pub fn with_tls_root(origin: &str, root_pem: Option<&[u8]>) -> Result<Self, Error> {
         let origin = Url::parse(origin).map_err(|_| Error::InvalidOrigin)?;
         if origin.scheme() != "https"
             || origin.host().is_none()
@@ -110,14 +130,31 @@ impl Client {
         {
             return Err(Error::InvalidOrigin);
         }
-        let http = reqwest::Client::builder()
+        let mut http = reqwest::Client::builder()
             .https_only(true)
             .redirect(Policy::none())
             .retry(reqwest::retry::never())
-            .timeout(Duration::from_secs(10))
-            .build()
-            .map_err(Error::Transport)?;
+            .timeout(Duration::from_secs(10));
+        if let Some(pem) = root_pem {
+            let root = reqwest::Certificate::from_pem(pem).map_err(Error::Transport)?;
+            http = http.add_root_certificate(root);
+        }
+        let http = http.build().map_err(Error::Transport)?;
         Ok(Self { origin, http })
+    }
+
+    pub async fn billing_session(
+        &self,
+        session: &str,
+        store: u32,
+    ) -> Result<BillingSession, Error> {
+        self.send(
+            "v1/billing/session",
+            session,
+            &BillingSessionLookup { store },
+        )
+        .await?
+        .required()
     }
 
     pub async fn balance(&self, session: &str, scope: Scope) -> Result<Balance, Error> {

@@ -9,6 +9,11 @@
     "status": 200,
     "response": {"availableMinor": 1000}
   },
+  "billingSession": {
+    "request": {"store": 1},
+    "status": 200,
+    "response": {"actor": 1, "installation": 2, "attachmentRevision": 3, "payer": 4}
+  },
   "missingReceipt": {
     "request": {"store": 1, "payer": 1, "reference": "checkout-123"},
     "status": 404,

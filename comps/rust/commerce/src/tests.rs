@@ -44,6 +44,21 @@ fn checkout_and_billing_match_merchant_wire_contract() {
         }
     );
     assert_eq!(
+        serde_json::to_value(BillingSessionLookup { store: 1 }).unwrap(),
+        fixtures["billingSession"]["request"]
+    );
+    assert_eq!(
+        response(&fixtures["billingSession"])
+            .required::<BillingSession>()
+            .unwrap(),
+        BillingSession {
+            actor: 1,
+            installation: 2,
+            attachment_revision: 3,
+            payer: 4
+        }
+    );
+    assert_eq!(
         serde_json::to_value(ReceiptLookup {
             scope,
             reference: request.reference,

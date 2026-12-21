@@ -20,3 +20,8 @@ async fn buy(origin: &str, session: &str, reference: &str) -> Result<u64, Error>
 ```
 
 Store the checkout reference and terms before submission. If the outcome is uncertain, look up the receipt or replay the original command with the same terms and reference. Use `Client::balance` to display the payer's checkout balance after current holds.
+
+Use `Client::billing_session` to resolve the provisioned payer from the
+caller's Merchant credential and store. Check the returned actor and
+installation against the application's trusted context before using the payer.
+Use `Client::with_tls_root` when the ingress uses a private CA.
