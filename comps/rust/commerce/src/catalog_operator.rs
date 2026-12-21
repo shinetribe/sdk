@@ -8,6 +8,7 @@ const ITEM_ASSIGNMENT_STATUS: &str = "v1/catalog/market-items/status";
 const PROPOSAL_REVIEW: &str = "v1/catalog/offer-proposals/review";
 const PENDING_PROPOSALS: &str = "v1/catalog/offer-proposals/pending";
 const APPROVALS: &str = "v1/catalog/market-offer-approvals";
+const DECLINE: &str = "v1/catalog/market-offer-proposals/decline";
 const APPROVAL_STATUS: &str = "v1/catalog/market-offer-approvals/status";
 
 /// A client for the private Catalog listener using its pinned operator identity.
@@ -39,7 +40,7 @@ pub struct OfferProposalScope {
     pub revision: u32,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfferProposalTerms {
     pub item: u8,
@@ -47,6 +48,13 @@ pub struct OfferProposalTerms {
     pub revision: u32,
     pub unit_price_minor: u64,
     pub return_window_seconds: u32,
+}
+
+#[derive(Serialize)]
+struct MarketOfferDecline<'a> {
+    store: u32,
+    #[serde(flatten)]
+    terms: &'a OfferProposalTerms,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -202,6 +210,17 @@ impl CatalogOperator {
     /// Approve exact seller-authored terms and Market visibility together.
     pub async fn approve_market_offer(&self, request: &MarketOfferApproval) -> Result<(), Error> {
         self.0.submit(APPROVALS, request).await
+    }
+
+    /// Decline the exact pending terms of an assigned Market item.
+    pub async fn decline_market_offer_proposal(
+        &self,
+        store: u32,
+        terms: &OfferProposalTerms,
+    ) -> Result<(), Error> {
+        self.0
+            .submit(DECLINE, &MarketOfferDecline { store, terms })
+            .await
     }
 
     /// Read the last committed approval, including one that is no longer visible.

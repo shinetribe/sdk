@@ -47,6 +47,11 @@
     "status": 200,
     "response": {"accepted": true}
   },
+  "declineOffer": {
+    "request": {"store": 1, "item": 4, "seller": 23, "revision": 1, "unitPriceMinor": 601, "returnWindowSeconds": 3600},
+    "status": 200,
+    "response": {"accepted": true}
+  },
   "itemAssignment": {
     "request": {"store": 1, "item": 4},
     "status": 200,

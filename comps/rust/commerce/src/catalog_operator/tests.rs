@@ -85,6 +85,18 @@ fn seller_enrollment_and_item_assignment_match_the_operator_contract() {
     );
     accepted(response(&cases["enrollSeller"])).unwrap();
     accepted(response(&cases["assignItem"])).unwrap();
+    let decline = MarketOfferDecline {
+        store: 1,
+        terms: &OfferProposalTerms {
+            item: 4,
+            seller: 23,
+            revision: 1,
+            unit_price_minor: 601,
+            return_window_seconds: 3600,
+        },
+    };
+    assert_eq!(to_value(decline).unwrap(), cases["declineOffer"]["request"]);
+    accepted(response(&cases["declineOffer"])).unwrap();
     assert_eq!(
         to_value(MarketItemScope { store: 1, item: 4 }).unwrap(),
         cases["itemAssignment"]["request"],
