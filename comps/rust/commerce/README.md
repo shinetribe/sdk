@@ -40,6 +40,32 @@ format. Keep both credentials outside the Market server. After an uncertain
 result, replay the exact enrollment or assignment. Read back the committed
 registration or approval before deciding whether to replay either of those writes.
 
+To run an individual Market operator action from a reviewed request file,
+build the optional command from the SDK workspace.
+
+```sh
+cargo build --locked --manifest-path comps/rust/commerce/Cargo.toml \
+  --features market-operator --bin commerce-market-operator
+target/debug/commerce-market-operator authority \
+  "$AUTHORITY_ORIGIN" "$AUTHORITY_CA_FILE" "$AUTHORITY_IDENTITY_FILE" enrollment.json
+```
+
+The request file has one `operation` and one `request`. For example, an
+Authority enrollment read uses `{"operation":"enrollment","request":{"store":1,"seller":23}}`.
+Use the fields of the corresponding Commerce operator route inside `request`.
+The `authority` role handles `enroll` and `enrollment`. The `catalog` role
+handles `assign`, `assignment`, `pending-proposals`, `proposal`,
+`proposal-status`, `decline`, `register`, `registration`, `approve`, and
+`approval`.
+
+Writes return `{"accepted":true}` on success. Reads return the scoped
+record or `null` for a confirmed absence. Rejected or unavailable calls exit
+nonzero. The command takes one listener identity and sends one request per
+invocation. After an uncertain write, read its committed state and compare it
+with the original reviewed request before deciding whether to replay it.
+Enrollment consumes an opaque reference to a decision completed by the
+verification authority.
+
 An application prepares a resource-bound purchase and retains its reference
 and exact terms. The buyer reviews and accepts those terms with their own
 session. The application reads the receipt before provisioning and reports

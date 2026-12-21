@@ -18,7 +18,7 @@ pub struct MarketSellerEnrollment<'a> {
     pub approval: &'a str,
 }
 
-#[derive(Debug, Deserialize, Eq, PartialEq)]
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketSellerEnrollmentStatus {
     pub approval: String,
 }

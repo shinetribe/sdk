@@ -16,25 +16,25 @@ const APPROVAL_STATUS: &str = "v1/catalog/market-offer-approvals/status";
 #[derive(Clone)]
 pub struct CatalogOperator(PrivateOperator);
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketItemAssignment {
     pub store: u32,
     pub item: u8,
     pub seller: u32,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketItemScope {
     pub store: u32,
     pub item: u8,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketItemAssignmentStatus {
     pub seller: u32,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct OfferProposalScope {
     pub store: u32,
     pub item: u8,
@@ -58,7 +58,7 @@ struct MarketOfferDecline<'a> {
     terms: &'a OfferProposalTerms,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfferProposalAuthor {
     pub subject: u32,
@@ -67,7 +67,7 @@ pub struct OfferProposalAuthor {
     pub policy_version: u64,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfferProposalReview {
     pub terms: OfferProposalTerms,
@@ -75,7 +75,7 @@ pub struct OfferProposalReview {
     pub confirmation_limit_seconds: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum OfferProposalState {
     Pending,
@@ -84,12 +84,12 @@ pub enum OfferProposalState {
     Superseded,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct OfferProposalStatus {
     pub state: OfferProposalState,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingOfferProposalQuery {
     pub store: u32,
@@ -97,21 +97,21 @@ pub struct PendingOfferProposalQuery {
     pub after_item: u8,
 }
 
-#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PendingOfferProposalPage {
     pub proposals: Vec<OfferProposalReview>,
     pub next_after_item: Option<u8>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketSellerScope {
     pub store: u32,
     pub installation: u32,
     pub seller: u32,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketSellerRegistration {
     #[serde(flatten)]
@@ -121,7 +121,7 @@ pub struct MarketSellerRegistration {
     pub enabled: bool,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketSellerRegistrationStatus {
     pub version: u32,
@@ -130,14 +130,14 @@ pub struct MarketSellerRegistrationStatus {
     pub current_attachment_revision: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketOfferScope {
     pub store: u32,
     pub installation: u32,
     pub item: u8,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketOfferApproval {
     #[serde(flatten)]
@@ -151,7 +151,7 @@ pub struct MarketOfferApproval {
     pub version: u32,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MarketOfferApprovalStatus {
     pub version: u32,
