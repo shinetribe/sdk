@@ -405,4 +405,42 @@ impl Client {
         .await?
         .required()
     }
+
+    /// Read the receipt bound to a committed acknowledgment without advancing the queue.
+    pub async fn application_renewal_event_receipt(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+        sequence: u64,
+    ) -> Result<Option<String>, Error> {
+        #[derive(Serialize)]
+        struct Lookup<'a> {
+            #[serde(flatten)]
+            application: ApplicationLookup<'a>,
+            sequence: u64,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Receipt {
+            receipt_ref: String,
+        }
+
+        let receipt: Option<Receipt> = self
+            .send(
+                "v1/application-subscriptions/renewal-events/receipt",
+                session,
+                &Lookup {
+                    application: ApplicationLookup {
+                        scope,
+                        resource_ref,
+                    },
+                    sequence,
+                },
+            )
+            .await?
+            .required()?;
+        Ok(receipt.map(|receipt| receipt.receipt_ref))
+    }
 }
