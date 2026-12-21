@@ -128,6 +128,23 @@ pub struct ApplicationSubscriptionAccess {
     pub paid_through: u64,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum SubscriptionRenewalEventKind {
+    PaymentFailed,
+    PaymentRecovered,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationRenewalEvent {
+    pub sequence: u64,
+    pub occurrence: u64,
+    pub occurred_at: u64,
+    pub plan_revision: u32,
+    pub kind: SubscriptionRenewalEventKind,
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ApplicationLookup<'a> {
@@ -329,5 +346,55 @@ impl Client {
         .await?
         .required::<Cancellation>()
         .map(|cancelled| cancelled.paid_through)
+    }
+
+    pub async fn next_application_renewal_event(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+    ) -> Result<Option<ApplicationRenewalEvent>, Error> {
+        self.send(
+            "v1/application-subscriptions/renewal-events/next",
+            session,
+            &ApplicationLookup {
+                scope,
+                resource_ref,
+            },
+        )
+        .await?
+        .required()
+    }
+
+    pub async fn acknowledge_application_renewal_event(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+        sequence: u64,
+        receipt_ref: &str,
+    ) -> Result<(), Error> {
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Acknowledgment<'a> {
+            #[serde(flatten)]
+            application: ApplicationLookup<'a>,
+            sequence: u64,
+            receipt_ref: &'a str,
+        }
+        self.send(
+            "v1/application-subscriptions/renewal-events/ack",
+            session,
+            &Acknowledgment {
+                application: ApplicationLookup {
+                    scope,
+                    resource_ref,
+                },
+                sequence,
+                receipt_ref,
+            },
+        )
+        .await?
+        .required()
     }
 }

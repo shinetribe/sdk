@@ -18,10 +18,10 @@ pub use inference::{
     InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,
 };
 pub use subscription::{
-    ApplicationSubscription, ApplicationSubscriptionAccess, ApplicationSubscriptionReview,
-    PlanCadence, SubscriptionEnrollment, SubscriptionPeriod, SubscriptionPlan,
-    SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalTarget, SubscriptionSelection,
-    SubscriptionStatus,
+    ApplicationRenewalEvent, ApplicationSubscription, ApplicationSubscriptionAccess,
+    ApplicationSubscriptionReview, PlanCadence, SubscriptionEnrollment, SubscriptionPeriod,
+    SubscriptionPlan, SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalEventKind,
+    SubscriptionRenewalTarget, SubscriptionSelection, SubscriptionStatus,
 };
 
 const MAX_RESPONSE_BYTES: usize = 4096;
