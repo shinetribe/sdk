@@ -34,7 +34,7 @@ pub struct DatabaseUsagePreview {
 
 #[derive(Deserialize)]
 struct BoundDatabaseUsagePreview {
-    observation: DatabaseUsageObservation,
+    observation: Option<DatabaseUsageObservation>,
     #[serde(flatten)]
     preview: DatabaseUsagePreview,
 }
@@ -54,7 +54,8 @@ impl Client {
             .await?
             .required()?;
         let preview = bound.preview;
-        if &bound.observation != observation
+        let accepted = bound.observation.ok_or(Error::UsagePreviewUnbound)?;
+        if &accepted != observation
             || preview.rate_card_revision != observation.rate_card_revision
             || preview.metered_usage_units != observation.usage_units
             || preview.overage_usage_units

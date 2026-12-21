@@ -22,8 +22,9 @@ The [conformance fixtures](../../test/conformance/commerce-merchant.json) captur
 
 `preview_database_usage` requires the authoritative `observation` in the
 response to match the request, including its store, payer, Site, observation
-ID, occurrence, rate revision, quantity, and time window. A missing or different
-observation returns `InvalidResponse`. Existing preview amounts and the
+ID, occurrence, rate revision, quantity, and time window. An older reply with
+no observation returns `UsagePreviewUnbound`. A conflicting observation
+returns `InvalidResponse`. Existing preview amounts and the
 per-observation, non-debit contract are unchanged.
 
 ## Farm Goods Market

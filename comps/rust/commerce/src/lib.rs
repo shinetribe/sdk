@@ -105,6 +105,7 @@ pub enum Error {
     InvalidTlsRoot,
     Transport(reqwest::Error),
     InvalidResponse,
+    UsagePreviewUnbound,
     Service {
         status: StatusCode,
         rejection_code: Option<u8>,
@@ -118,6 +119,9 @@ impl fmt::Display for Error {
             Self::InvalidTlsRoot => f.write_str("Commerce TLS root must contain PEM certificates"),
             Self::Transport(_) => f.write_str("Commerce transport failed"),
             Self::InvalidResponse => f.write_str("invalid Commerce response"),
+            Self::UsagePreviewUnbound => {
+                f.write_str("Commerce usage preview did not include its observation")
+            }
             Self::Service {
                 status,
                 rejection_code: Some(code),
