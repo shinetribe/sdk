@@ -111,6 +111,10 @@ reference. Use the `by-review` operation in `commerce-market-operator` with
 The operator's `enroll` command also performs one lookup on an uncertain
 response. It confirms enrollment only when the original store and review
 resolve to the submitted seller. It sends no second write.
+After an uncertain Catalog `assign`, `register`, or `approve` response, the
+command reads the original scope once. It requires the assigned seller or
+the exact registration or approval fields. The attachment must still be
+current for registration or approval, and an approved Offer must be visible.
 
 Use `CatalogOperator::offer_proposal` to review the immutable seller terms
 and recorded author before approving the exact revision. The author shows

@@ -2,8 +2,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use shinetribe_commerce_sdk::{
     AuthorityOperator, CatalogOperator, Error as CommerceError, MarketItemAssignment,
-    MarketItemScope, MarketOfferApproval, MarketOfferScope, MarketSellerEnrollment,
-    MarketSellerRegistration, MarketSellerScope, OfferProposalScope, OfferProposalTerms,
+    MarketItemAssignmentStatus, MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus,
+    MarketOfferScope, MarketSellerEnrollment, MarketSellerRegistration,
+    MarketSellerRegistrationStatus, MarketSellerScope, OfferProposalScope, OfferProposalTerms,
     PendingOfferProposalQuery,
 };
 use std::{error::Error, fs, process::ExitCode};
@@ -75,21 +76,12 @@ async fn authority(
                     approval: &approval,
                 })
                 .await;
-            if let Err(error) = result {
-                let uncertain = match &error {
-                    CommerceError::Transport(_) | CommerceError::InvalidResponse => true,
-                    CommerceError::Service { status, .. } => status.is_server_error(),
-                    _ => false,
-                };
-                if !uncertain
-                    || !matches!(
-                        client.market_seller_by_review(store, &approval).await,
-                        Ok(Some(enrolled)) if enrolled == seller
-                    )
-                {
-                    return Err(error.into());
-                }
-            }
+            confirm_write(
+                result,
+                client.market_seller_by_review(store, &approval),
+                seller,
+            )
+            .await?;
         }
         AuthorityAction::Enrollment { store, seller } => {
             return Ok(serde_json::to_value(
@@ -106,11 +98,71 @@ async fn authority(
     Ok(json!({ "accepted": true }))
 }
 
+async fn confirm_write<T: PartialEq>(
+    result: Result<(), CommerceError>,
+    readback: impl Future<Output = Result<Option<T>, CommerceError>>,
+    expected: T,
+) -> Result<(), CommerceError> {
+    let Err(error) = result else {
+        return Ok(());
+    };
+    let uncertain = match &error {
+        CommerceError::Transport(_) | CommerceError::InvalidResponse => true,
+        CommerceError::Service { status, .. } => status.is_server_error(),
+        _ => false,
+    };
+    if uncertain && matches!(readback.await, Ok(Some(committed)) if committed == expected) {
+        return Ok(());
+    }
+    Err(error)
+}
+
 async fn catalog(client: CatalogOperator, action: CatalogAction) -> Result<Value, Box<dyn Error>> {
     match action {
-        CatalogAction::Assign(request) => client.assign_market_item(&request).await?,
-        CatalogAction::Register(request) => client.set_market_seller(&request).await?,
-        CatalogAction::Approve(request) => client.approve_market_offer(&request).await?,
+        CatalogAction::Assign(request) => {
+            confirm_write(
+                client.assign_market_item(&request).await,
+                client.market_item_assignment_status(MarketItemScope {
+                    store: request.store,
+                    item: request.item,
+                }),
+                MarketItemAssignmentStatus {
+                    seller: request.seller,
+                },
+            )
+            .await?;
+        }
+        CatalogAction::Register(request) => {
+            confirm_write(
+                client.set_market_seller(&request).await,
+                client.market_seller_status(request.scope),
+                MarketSellerRegistrationStatus {
+                    version: request.version,
+                    attachment_revision: request.attachment_revision,
+                    enabled: request.enabled,
+                    current_attachment_revision: Some(request.attachment_revision),
+                },
+            )
+            .await?;
+        }
+        CatalogAction::Approve(request) => {
+            confirm_write(
+                client.approve_market_offer(&request).await,
+                client.market_offer_status(request.scope),
+                MarketOfferApprovalStatus {
+                    version: request.version,
+                    attachment_revision: request.attachment_revision,
+                    seller_version: request.seller_version,
+                    offer_revision: request.revision,
+                    seller: request.seller,
+                    unit_price_minor: request.unit_price_minor,
+                    return_window_seconds: request.return_window_seconds,
+                    visible: true,
+                    current_attachment_revision: Some(request.attachment_revision),
+                },
+            )
+            .await?;
+        }
         CatalogAction::Decline { store, terms } => {
             client.decline_market_offer_proposal(store, &terms).await?;
         }
