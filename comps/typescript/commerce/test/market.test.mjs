@@ -58,8 +58,9 @@ test('Merchant transport confines credentials to approved operations and caps re
 
 test('Market contract read sends no credentials and requires the supported revision', async () => {
   for (const [status, payload, compatible] of [
-    [200, { revision: 1 }, true],
+    [200, { revision: 2, attachmentScopedReads: true }, true],
     [200, { revision: 2 }, false],
+    [200, { revision: 1 }, false],
     [200, { revision: '1' }, false],
     [404, { error: 'route_not_found' }, false],
     [503, { error: 'contract_unavailable' }, false],

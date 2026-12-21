@@ -63,11 +63,11 @@ interface MerchantContracts {
   '/v1/confirm/complete': [{ code: string; state: string }, { session: string }]
   '/v1/billing/session': [{ store: number }, MarketSession & { payer: number }]
   '/v1/market/session': [{ store: number }, MarketSession]
-  '/v1/market/listings': [Scope & { afterItem: number }, { listings: MarketListing[]; nextAfterItem: number | null }]
+  '/v1/market/listings': [Scope & { afterItem: number; attachmentRevision?: number }, { listings: MarketListing[]; nextAfterItem: number | null }]
   '/v1/market/checkout': [MarketCheckout, MarketReceipt]
   '/v1/market/receipt': [Scope & { attachmentRevision: number; reference: string }, MarketReceipt]
   '/v1/market/checkout/retire': [Scope & { attachmentRevision: number; reference: string }, { retired: true }]
-  '/v1/market/orders': [Scope & { before: number }, { orders: MarketOrder[]; nextBefore: number | null }]
+  '/v1/market/orders': [Scope & { before: number; attachmentRevision?: number }, { orders: MarketOrder[]; nextBefore: number | null }]
   '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
   '/v1/catalog/offer-proposals/status': [Scope & { item: number; revision: number }, { state: OfferProposalState }]
 }
@@ -125,7 +125,7 @@ function commerceOrigin(origin: string) {
   return upstream
 }
 
-export const marketContractRevision = 1
+export const marketContractRevision = 2
 
 export function createMarketContractReader(origin: string, { fetchRequest = fetch } = {}) {
   const endpoint = new URL('/v1/market/contract', commerceOrigin(origin))
@@ -134,7 +134,8 @@ export function createMarketContractReader(origin: string, { fetchRequest = fetc
     if (response.status !== 200) return false
     const body = await readReply(response.body)
     return typeof body === 'object' && body !== null &&
-      'revision' in body && body.revision === marketContractRevision
+      'revision' in body && body.revision === marketContractRevision &&
+      'attachmentScopedReads' in body && body.attachmentScopedReads === true
   }
 }
 

@@ -29,6 +29,10 @@ per-observation, non-debit contract are unchanged.
 
 ## Farm Goods Market
 
+Market contract revision 2 accepts `attachmentRevision` on listings and
+order history. When supplied, Merchant checks it in the same transaction as
+the current authorization and read. Existing callers may omit the field.
+
 The Rust and TypeScript clients use the same Merchant HTTPS transport and payer
 scoping for Market. Market session lookup returns the authorized actor, installation, and
 attachment revision. Pair it with `billing_session` and check that both
