@@ -54,6 +54,7 @@ bearer session.
 | POST path | Request JSON fields | Success |
 | --- | --- | --- |
 | `/v1/authority/market/seller-account` | `store`, `seller`, `approval` | `accepted: true` |
+| `/v1/authority/market/seller-account/status` | `store`, `seller` | `approval` |
 | `/v1/catalog/market-items/assign` | `store`, `item`, `seller` | `accepted: true` |
 | `/v1/catalog/market-sellers` | `store`, `installation`, `seller`, `attachmentRevision`, `version`, `enabled` | `accepted: true` |
 | `/v1/catalog/market-sellers/status` | `store`, `installation`, `seller` | `version`, `attachmentRevision`, `enabled`, `currentAttachmentRevision` |
@@ -66,6 +67,10 @@ unpublished item to the seller. Both operations support replay of the exact
 request after an uncertain result. Conflicting enrollments and assignments
 are rejected. The onboarding review and payout eligibility have separate
 owners.
+
+Read enrollment after an uncertain reply. `market_seller_enrollment` returns
+`None` for `seller_enrollment_not_found`. A committed `approval` remains
+readable across Catalog registration changes.
 
 Submit the reviewed attachment revision and next registration or approval
 version. Offer approval also binds the exact seller registration and proposed

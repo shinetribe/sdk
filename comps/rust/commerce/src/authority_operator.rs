@@ -1,7 +1,8 @@
 use crate::{Error, private_operator::PrivateOperator};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 const MARKET_SELLER_ACCOUNT: &str = "v1/authority/market/seller-account";
+const MARKET_SELLER_ACCOUNT_STATUS: &str = "v1/authority/market/seller-account/status";
 
 /// A client for the private Authority listener using its pinned operator identity.
 #[derive(Clone)]
@@ -13,6 +14,11 @@ pub struct MarketSellerEnrollment<'a> {
     pub seller: u32,
     /// Opaque reference to completed onboarding review.
     pub approval: &'a str,
+}
+
+#[derive(Debug, Deserialize, Eq, PartialEq)]
+pub struct MarketSellerEnrollmentStatus {
+    pub approval: String,
 }
 
 impl AuthorityOperator {
@@ -27,5 +33,25 @@ impl AuthorityOperator {
         request: &MarketSellerEnrollment<'_>,
     ) -> Result<(), Error> {
         self.0.submit(MARKET_SELLER_ACCOUNT, request).await
+    }
+
+    /// Read the review reference committed for an enrolled account.
+    pub async fn market_seller_enrollment(
+        &self,
+        store: u32,
+        seller: u32,
+    ) -> Result<Option<MarketSellerEnrollmentStatus>, Error> {
+        #[derive(Serialize)]
+        struct EnrollmentScope {
+            store: u32,
+            seller: u32,
+        }
+        self.0
+            .post(
+                MARKET_SELLER_ACCOUNT_STATUS,
+                &EnrollmentScope { store, seller },
+            )
+            .await?
+            .optional(Some("seller_enrollment_not_found"))
     }
 }

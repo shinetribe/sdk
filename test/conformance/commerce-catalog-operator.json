@@ -8,6 +8,15 @@
     "status": 409,
     "response": {"error": "authority_rejected"}
   },
+  "sellerEnrollment": {
+    "request": {"store": 1, "seller": 23},
+    "status": 200,
+    "response": {"approval": "review:orchard-23"}
+  },
+  "missingEnrollment": {
+    "status": 404,
+    "response": {"error": "seller_enrollment_not_found"}
+  },
   "assignItem": {
     "request": {"store": 1, "item": 4, "seller": 23},
     "status": 200,

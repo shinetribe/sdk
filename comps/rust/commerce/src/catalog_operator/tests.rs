@@ -1,7 +1,7 @@
 use super::*;
 use crate::private_operator::accepted;
 use crate::tests::response;
-use crate::{MarketSellerEnrollment, Response};
+use crate::{MarketSellerEnrollment, MarketSellerEnrollmentStatus, Response};
 use reqwest::StatusCode;
 use serde_json::{Value, to_value};
 
@@ -31,6 +31,24 @@ fn seller_enrollment_and_item_assignment_match_the_operator_contract() {
     );
     accepted(response(&cases["enrollSeller"])).unwrap();
     accepted(response(&cases["assignItem"])).unwrap();
+    let enrollment_status = |scenario: &str| {
+        response(&cases[scenario])
+            .optional::<MarketSellerEnrollmentStatus>(Some("seller_enrollment_not_found"))
+    };
+    assert_eq!(
+        enrollment_status("sellerEnrollment").unwrap(),
+        Some(MarketSellerEnrollmentStatus {
+            approval: "review:orchard-23".to_owned(),
+        }),
+    );
+    assert_eq!(enrollment_status("missingEnrollment").unwrap(), None);
+    assert!(matches!(
+        enrollment_status("missingSeller"),
+        Err(Error::Service {
+            status: StatusCode::NOT_FOUND,
+            ..
+        })
+    ));
     assert!(matches!(
         accepted(response(&cases["conflictingEnrollment"])),
         Err(Error::Service {
