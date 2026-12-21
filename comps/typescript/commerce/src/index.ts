@@ -24,6 +24,7 @@ export interface MarketCheckoutLine {
 }
 
 export interface MarketCheckout extends Scope {
+  payerBindingRevision?: number
   attachmentRevision: number
   reference: string
   lines: readonly MarketCheckoutLine[]
@@ -61,7 +62,7 @@ export type OfferProposalState = 'pending' | 'approved' | 'declined' | 'supersed
 
 interface MerchantContracts {
   '/v1/confirm/complete': [{ code: string; state: string }, { session: string }]
-  '/v1/billing/session': [{ store: number }, MarketSession & { payer: number }]
+  '/v1/billing/session': [{ store: number }, MarketSession & { payer: number; payerBindingRevision?: number }]
   '/v1/market/session': [{ store: number }, MarketSession]
   '/v1/market/listings': [Scope & { afterItem: number; attachmentRevision?: number }, { listings: MarketListing[]; nextAfterItem: number | null }]
   '/v1/market/checkout': [MarketCheckout, MarketReceipt]
@@ -125,7 +126,7 @@ function commerceOrigin(origin: string) {
   return upstream
 }
 
-export const marketContractRevision = 2
+export const marketContractRevision = 3
 
 export function createMarketContractReader(origin: string, { fetchRequest = fetch } = {}) {
   const endpoint = new URL('/v1/market/contract', commerceOrigin(origin))
@@ -135,7 +136,8 @@ export function createMarketContractReader(origin: string, { fetchRequest = fetc
     const body = await readReply(response.body)
     return typeof body === 'object' && body !== null &&
       'revision' in body && body.revision === marketContractRevision &&
-      'attachmentScopedReads' in body && body.attachmentScopedReads === true
+      'attachmentScopedReads' in body && body.attachmentScopedReads === true &&
+      'payerBindingFence' in body && body.payerBindingFence === true
   }
 }
 

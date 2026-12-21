@@ -32,6 +32,9 @@ per-observation, non-debit contract are unchanged.
 Market contract revision 2 accepts `attachmentRevision` on listings and
 order history. When supplied, Merchant checks it in the same transaction as
 the current authorization and read. Existing callers may omit the field.
+Market contract revision 3 returns `payerBindingRevision` in the Billing
+session and accepts it on checkout. Merchant rejects a stale revision in
+the checkout transaction. Receipt recovery uses the current authorization.
 
 The Rust and TypeScript clients use the same Merchant HTTPS transport and payer
 scoping for Market. Market session lookup returns the authorized actor, installation, and
