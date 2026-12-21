@@ -12,6 +12,18 @@
     "status": 404,
     "response": {"error": "proposal_not_found"}
   },
+  "pendingProposals": {
+    "request": {"store": 1, "seller": 2, "afterItem": 0},
+    "status": 200,
+    "response": {
+      "proposals": [{
+        "terms": {"item": 4, "seller": 2, "revision": 3, "unitPriceMinor": 800, "returnWindowSeconds": 3600},
+        "author": {"subject": 3, "installation": 5, "attachmentRevision": 7, "policyVersion": 2},
+        "confirmationLimitSeconds": 10
+      }],
+      "nextAfterItem": null
+    }
+  },
   "enrollSeller": {
     "request": {"store": 1, "seller": 23, "approval": "review:orchard-23"},
     "status": 200,

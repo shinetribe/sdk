@@ -40,6 +40,19 @@ fn offer_proposal_readback_keeps_exact_terms_and_author() {
         }),
     );
     assert_eq!(read("missingProposal").unwrap(), None);
+    let query = PendingOfferProposalQuery {
+        store: 1,
+        seller: 2,
+        after_item: 0,
+    };
+    let pending = &cases["pendingProposals"];
+    assert_eq!(to_value(query).unwrap(), pending["request"]);
+    let page: PendingOfferProposalPage = response(pending).required().unwrap();
+    assert_eq!(
+        page.proposals,
+        vec![read("offerProposal").unwrap().unwrap()]
+    );
+    assert_eq!(page.next_after_item, None);
     assert!(matches!(
         read("denied"),
         Err(Error::Service {

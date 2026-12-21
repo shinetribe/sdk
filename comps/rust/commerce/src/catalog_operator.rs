@@ -5,6 +5,7 @@ const SELLERS: &str = "v1/catalog/market-sellers";
 const SELLER_STATUS: &str = "v1/catalog/market-sellers/status";
 const ITEM_ASSIGNMENT: &str = "v1/catalog/market-items/assign";
 const PROPOSAL_REVIEW: &str = "v1/catalog/offer-proposals/review";
+const PENDING_PROPOSALS: &str = "v1/catalog/offer-proposals/pending";
 const APPROVALS: &str = "v1/catalog/market-offer-approvals";
 const APPROVAL_STATUS: &str = "v1/catalog/market-offer-approvals/status";
 
@@ -51,6 +52,21 @@ pub struct OfferProposalReview {
     pub terms: OfferProposalTerms,
     pub author: OfferProposalAuthor,
     pub confirmation_limit_seconds: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingOfferProposalQuery {
+    pub store: u32,
+    pub seller: u32,
+    pub after_item: u8,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PendingOfferProposalPage {
+    pub proposals: Vec<OfferProposalReview>,
+    pub next_after_item: Option<u8>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -134,6 +150,14 @@ impl CatalogOperator {
             .post(PROPOSAL_REVIEW, &scope)
             .await?
             .optional(Some("proposal_not_found"))
+    }
+
+    /// List a seller's pending proposals by item. Start with `after_item` set to zero.
+    pub async fn pending_offer_proposals(
+        &self,
+        query: PendingOfferProposalQuery,
+    ) -> Result<PendingOfferProposalPage, Error> {
+        self.0.post(PENDING_PROPOSALS, &query).await?.required()
     }
 
     /// Register or disable an existing Exchange seller in the reviewed installation.
