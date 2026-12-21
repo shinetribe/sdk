@@ -1,7 +1,8 @@
 use super::*;
 use serde_json::{Value, json};
 
-pub(super) const SCENARIOS: &str = include_str!("../../../../test/conformance/commerce-merchant.json");
+pub(super) const SCENARIOS: &str =
+    include_str!("../../../../test/conformance/commerce-merchant.json");
 
 pub(super) fn response(fixture: &Value) -> Response {
     Response {

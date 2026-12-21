@@ -42,3 +42,35 @@ returns the same paid terms. `market_receipt` returns `None` only for
 Commerce's explicit `receipt_missing` response. Denials and failures remain
 service errors. The [Market fixtures](../../test/conformance/commerce-merchant.json)
 cover accepted terms, cursor paging, and receipt lookup.
+
+### Private Market Catalog operator
+
+Commerce Core owns the Catalog operator wire contract. The Rust
+`CatalogOperator` connects to the configured HTTPS origin using the private
+server CA and a client certificate and key. Catalog pins the permitted client
+certificate. The operator sends no Merchant bearer session.
+
+| POST path | Request JSON fields | Success |
+| --- | --- | --- |
+| `/v1/catalog/market-sellers` | `store`, `installation`, `seller`, `attachmentRevision`, `version`, `enabled` | `accepted: true` |
+| `/v1/catalog/market-sellers/status` | `store`, `installation`, `seller` | `version`, `attachmentRevision`, `enabled`, `currentAttachmentRevision` |
+| `/v1/catalog/market-offer-approvals` | `store`, `installation`, `item`, `attachmentRevision`, `sellerVersion`, `seller`, `revision`, `unitPriceMinor`, `returnWindowSeconds`, `version` | `accepted: true` |
+| `/v1/catalog/market-offer-approvals/status` | `store`, `installation`, `item` | `version`, `attachmentRevision`, `sellerVersion`, `offerRevision`, `seller`, `unitPriceMinor`, `returnWindowSeconds`, `visible`, `currentAttachmentRevision` |
+
+Submit the reviewed attachment revision and next registration or approval
+version. Offer approval also binds the exact seller registration and proposed
+Offer revisions. The operator registers existing Exchange seller accounts.
+Entity verification and financial account provisioning are separate.
+
+Read back the committed version and exact terms after a transport failure or
+`503`. An unchanged current revision can allow replay of the original
+command. A newer revision requires reviewing the current state before
+submitting another write. A null `currentAttachmentRevision` indicates
+detachment from the requested store. A `409` is a rejected write. The
+readback methods return `None` only for their own explicit absence errors,
+`registration_not_found` and `approval_not_found`. The SDK caps response reads
+at 4 KiB and leaves write retries to the caller.
+
+The [operator fixtures](../../test/conformance/commerce-catalog-operator.json)
+cover registration, Offer approval, and readback after detachment or
+reattachment.

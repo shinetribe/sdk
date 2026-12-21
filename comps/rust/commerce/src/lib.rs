@@ -1,10 +1,11 @@
-//! Authenticated reads and prepaid checkout through Commerce Merchant ingress.
+//! Authenticated Commerce Merchant and Catalog operator clients.
 
 use reqwest::{StatusCode, Url, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fmt, time::Duration};
 
 mod application_purchase;
+mod catalog_operator;
 mod database_usage;
 mod inference;
 mod market;
@@ -13,14 +14,18 @@ pub use application_purchase::{
     ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
     ApplicationPurchaseState, ApplicationPurchaseTerms,
 };
+pub use catalog_operator::{
+    CatalogOperator, MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope,
+    MarketSellerRegistration, MarketSellerRegistrationStatus, MarketSellerScope,
+};
 pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{
     InferenceAdmission, InferenceEnvelope, InferenceFinish, InferenceHold, InferenceInvoice,
     InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,
 };
 pub use market::{
-    MarketCheckout, MarketCheckoutLine, MarketListing, MarketListings, MarketOrder,
-    MarketOrders, MarketReceipt, MarketReceiptLine, MarketSession,
+    MarketCheckout, MarketCheckoutLine, MarketListing, MarketListings, MarketOrder, MarketOrders,
+    MarketReceipt, MarketReceiptLine, MarketSession,
 };
 pub use subscription::{
     ApplicationRenewalEvent, ApplicationSubscription, ApplicationSubscriptionAccess,
@@ -144,22 +149,8 @@ impl Client {
 
     /// Add a private trust root while retaining certificate and host checks.
     pub fn with_tls_root(origin: &str, root_pem: Option<&[u8]>) -> Result<Self, Error> {
-        let origin = Url::parse(origin).map_err(|_| Error::InvalidOrigin)?;
-        if origin.scheme() != "https"
-            || origin.host().is_none()
-            || !origin.username().is_empty()
-            || origin.password().is_some()
-            || origin.path() != "/"
-            || origin.query().is_some()
-            || origin.fragment().is_some()
-        {
-            return Err(Error::InvalidOrigin);
-        }
-        let mut http = reqwest::Client::builder()
-            .https_only(true)
-            .redirect(Policy::none())
-            .retry(reqwest::retry::never())
-            .timeout(Duration::from_secs(10));
+        let origin = https_origin(origin)?;
+        let mut http = http_builder();
         if let Some(pem) = root_pem {
             let root = reqwest::Certificate::from_pem(pem).map_err(Error::Transport)?;
             http = http.add_root_certificate(root);
@@ -173,13 +164,9 @@ impl Client {
         session: &str,
         store: u32,
     ) -> Result<BillingSession, Error> {
-        self.send(
-            "v1/billing/session",
-            session,
-            &StoreLookup { store },
-        )
-        .await?
-        .required()
+        self.send("v1/billing/session", session, &StoreLookup { store })
+            .await?
+            .required()
     }
 
     pub async fn balance(&self, session: &str, scope: Scope) -> Result<Balance, Error> {
@@ -213,24 +200,44 @@ impl Client {
         body: &impl Serialize,
     ) -> Result<Response, Error> {
         let endpoint = self.origin.join(path).map_err(|_| Error::InvalidOrigin)?;
-        let mut response = self
-            .http
-            .post(endpoint)
-            .bearer_auth(session)
-            .json(body)
-            .send()
-            .await
-            .map_err(Error::Transport)?;
-        let status = response.status();
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(Error::Transport)? {
-            if chunk.len() > MAX_RESPONSE_BYTES - body.len() {
-                return Err(Error::InvalidResponse);
-            }
-            body.extend_from_slice(&chunk);
-        }
-        Ok(Response { status, body })
+        send_request(self.http.post(endpoint).bearer_auth(session).json(body)).await
     }
+}
+
+fn https_origin(origin: &str) -> Result<Url, Error> {
+    let origin = Url::parse(origin).map_err(|_| Error::InvalidOrigin)?;
+    if origin.scheme() != "https"
+        || origin.host().is_none()
+        || !origin.username().is_empty()
+        || origin.password().is_some()
+        || origin.path() != "/"
+        || origin.query().is_some()
+        || origin.fragment().is_some()
+    {
+        return Err(Error::InvalidOrigin);
+    }
+    Ok(origin)
+}
+
+fn http_builder() -> reqwest::ClientBuilder {
+    reqwest::Client::builder()
+        .https_only(true)
+        .redirect(Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(Duration::from_secs(10))
+}
+
+async fn send_request(request: reqwest::RequestBuilder) -> Result<Response, Error> {
+    let mut response = request.send().await.map_err(Error::Transport)?;
+    let status = response.status();
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(Error::Transport)? {
+        if chunk.len() > MAX_RESPONSE_BYTES - body.len() {
+            return Err(Error::InvalidResponse);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(Response { status, body })
 }
 
 struct Response {

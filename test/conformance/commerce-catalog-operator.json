@@ -1,0 +1,42 @@
+{
+  "setSeller": {
+    "request": {"store": 1, "installation": 5, "seller": 2, "attachmentRevision": 7, "version": 3, "enabled": true},
+    "status": 200,
+    "response": {"accepted": true}
+  },
+  "sellerStatus": {
+    "request": {"store": 1, "installation": 5, "seller": 2},
+    "status": 200,
+    "response": {"version": 3, "attachmentRevision": 7, "enabled": true, "currentAttachmentRevision": null}
+  },
+  "missingSeller": {
+    "status": 404,
+    "response": {"error": "registration_not_found"}
+  },
+  "approveOffer": {
+    "request": {"store": 1, "installation": 5, "item": 4, "attachmentRevision": 7, "sellerVersion": 3, "seller": 2, "revision": 9, "unitPriceMinor": 700, "returnWindowSeconds": 3600, "version": 1},
+    "status": 200,
+    "response": {"accepted": true}
+  },
+  "offerStatus": {
+    "request": {"store": 1, "installation": 5, "item": 4},
+    "status": 200,
+    "response": {"version": 1, "attachmentRevision": 7, "sellerVersion": 3, "offerRevision": 9, "seller": 2, "unitPriceMinor": 700, "returnWindowSeconds": 3600, "visible": false, "currentAttachmentRevision": 8}
+  },
+  "missingOffer": {
+    "status": 404,
+    "response": {"error": "approval_not_found"}
+  },
+  "denied": {
+    "status": 403,
+    "response": {"error": "operator_denied"}
+  },
+  "stale": {
+    "status": 409,
+    "response": {"error": "catalog_revision_rejected"}
+  },
+  "uncertain": {
+    "status": 503,
+    "response": {"error": "outcome_unavailable"}
+  }
+}
