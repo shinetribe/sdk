@@ -16,3 +16,4 @@ check-go:
 check-typescript:
 	cd comps/typescript/confirm && npm ci && npm test
 	cd comps/typescript/rbac && npm ci && npm run check
+	cd comps/typescript/commerce && npm ci && npm test

@@ -12,11 +12,11 @@ Confirm is a confirmation service, not an identity or access-management system a
 
 Each service has its own package under `comps/<language>/<service>/`.
 
-| Language | Confirm | RBAC |
-| --- | --- | --- |
-| [Rust](comps/rust/README.md) | [`confirm-service-sdk`](comps/rust/confirm/README.md) | [`shinetribe-rbac-sdk`](comps/rust/rbac/README.md) |
-| [Go](comps/golang/README.md) | [`github.com/shinetribe/sdk/comps/golang/confirm`](comps/golang/confirm/README.md) | [`github.com/shinetribe/sdk/comps/golang/rbac`](comps/golang/rbac/README.md) |
-| [TypeScript](comps/typescript/README.md) | [`@confirm/service-sdk`](comps/typescript/confirm/README.md) | [`@shinetribe/rbac-sdk`](comps/typescript/rbac/README.md) |
+| Language | Confirm | RBAC | Commerce |
+| --- | --- | --- | --- |
+| [Rust](comps/rust/README.md) | [`confirm-service-sdk`](comps/rust/confirm/README.md) | [`shinetribe-rbac-sdk`](comps/rust/rbac/README.md) | [`shinetribe-commerce-sdk`](comps/rust/commerce/README.md) |
+| [Go](comps/golang/README.md) | [`github.com/shinetribe/sdk/comps/golang/confirm`](comps/golang/confirm/README.md) | [`github.com/shinetribe/sdk/comps/golang/rbac`](comps/golang/rbac/README.md) | — |
+| [TypeScript](comps/typescript/README.md) | [`@confirm/service-sdk`](comps/typescript/confirm/README.md) | [`@shinetribe/rbac-sdk`](comps/typescript/rbac/README.md) | [`@shinetribe/commerce-sdk`](comps/typescript/commerce/README.md) |
 
 Run `make check` to validate all three components, or `make check-rust`, `make check-go`, or `make check-typescript` to check one.
 

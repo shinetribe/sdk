@@ -16,8 +16,8 @@ The [conformance fixtures](../../test/conformance/commerce-merchant.json) captur
 
 ## Farm Goods Market
 
-The Rust client uses the same Merchant HTTPS transport and payer scoping for
-Market. `market_session` returns the authorized actor, installation, and
+The Rust and TypeScript clients use the same Merchant HTTPS transport and payer
+scoping for Market. Market session lookup returns the authorized actor, installation, and
 attachment revision. Pair it with `billing_session` and check that both
 resolve to the trusted Market context before using the returned payer.
 

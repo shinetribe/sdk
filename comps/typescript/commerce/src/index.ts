@@ -1,0 +1,130 @@
+export interface Scope {
+  store: number
+  payer: number
+}
+
+export interface MarketSession {
+  actor: number
+  installation: number
+  attachmentRevision: number
+}
+
+export interface MarketListing {
+  item: number
+  revision: number
+  seller: number
+  unitPriceMinor: number
+  returnWindowSeconds: number
+}
+
+export interface MarketCheckoutLine {
+  item: number
+  revision: number
+  quantity: number
+}
+
+export interface MarketCheckout extends Scope {
+  reference: string
+  lines: readonly MarketCheckoutLine[]
+  amountMinor: number
+}
+
+export interface MarketReceiptLine extends MarketCheckoutLine {
+  seller: number
+  amountMinor: number
+  returnWindowSeconds: number
+}
+
+export interface MarketReceipt {
+  lines: MarketReceiptLine[]
+  amountMinor: number
+}
+
+export interface MarketOrder {
+  reference: string
+  paidAt: number
+  amountMinor: number
+}
+
+interface MerchantContracts {
+  '/v1/confirm/complete': [{ code: string; state: string }, { session: string }]
+  '/v1/billing/session': [{ store: number }, MarketSession & { payer: number }]
+  '/v1/market/session': [{ store: number }, MarketSession]
+  '/v1/market/listings': [Scope & { afterItem: number }, { listings: MarketListing[]; nextAfterItem: number | null }]
+  '/v1/market/checkout': [MarketCheckout, MarketReceipt]
+  '/v1/market/receipt': [Scope & { reference: string }, MarketReceipt]
+  '/v1/market/orders': [Scope & { before: number }, { orders: MarketOrder[]; nextBefore: number | null }]
+}
+
+const merchantRoutes = {
+  '/v1/confirm/complete': true,
+  '/v1/billing/session': true,
+  '/v1/market/session': true,
+  '/v1/market/listings': true,
+  '/v1/market/checkout': true,
+  '/v1/market/receipt': true,
+  '/v1/market/orders': true,
+} satisfies Record<keyof MerchantContracts, true>
+
+interface ConfirmBrowser {
+  cookie: string
+  origin: string
+}
+
+interface MerchantProblem {
+  error: string
+  code?: number
+}
+
+async function readReply(stream: ReadableStream<Uint8Array> | null): Promise<unknown> {
+  if (!stream) throw new Error('Commerce response body is missing')
+  const reader = stream.getReader()
+  const bytes = new Uint8Array(4096)
+  let size = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (value.length > bytes.length - size) {
+        await reader.cancel()
+        throw new Error('Commerce response body is too large')
+      }
+      bytes.set(value, size)
+      size += value.length
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
+}
+
+export function createCommerceClient(origin: string, { fetchRequest = fetch } = {}) {
+  const upstream = new URL(origin)
+  if (upstream.protocol !== 'https:' || !upstream.hostname || upstream.href !== `${upstream.origin}/`) {
+    throw new Error('Expected an HTTPS Commerce origin')
+  }
+  return async <Path extends keyof MerchantContracts>(
+    path: Path,
+    session: string | null,
+    body: MerchantContracts[Path][0],
+    confirmBrowser?: ConfirmBrowser,
+  ): Promise<{ status: number; body: MerchantContracts[Path][1] | MerchantProblem }> => {
+    if (!Object.hasOwn(merchantRoutes, path) || (confirmBrowser && path !== '/v1/confirm/complete')) {
+      throw new Error('Invalid Commerce operation')
+    }
+    const headers: Record<string, string> = { 'content-type': 'application/json' }
+    if (session) headers.authorization = `Bearer ${session}`
+    if (confirmBrowser) {
+      headers.cookie = `__Host-commerce-confirm=${confirmBrowser.cookie}`
+      headers.origin = confirmBrowser.origin
+    }
+    const response = await fetchRequest(new URL(path, upstream), {
+      method: 'POST',
+      redirect: 'error',
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(5000),
+    })
+    return { status: response.status, body: await readReply(response.body) as MerchantContracts[Path][1] | MerchantProblem }
+  }
+}

@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { createCommerceClient } from '../dist/index.js'
+
+const fixtures = JSON.parse(await readFile(
+  new URL('../../../../test/conformance/commerce-merchant.json', import.meta.url),
+  'utf8',
+))
+
+test('Market operations use the shared Commerce Merchant wire contract', async () => {
+  for (const [path, fixture] of [
+    ['/v1/billing/session', fixtures.billingSession],
+    ['/v1/market/session', fixtures.market.session],
+    ['/v1/market/listings', fixtures.market.listings],
+    ['/v1/market/checkout', fixtures.market.checkout],
+    ['/v1/market/receipt', fixtures.market.missingReceipt],
+    ['/v1/market/orders', fixtures.market.orders],
+  ]) {
+    const client = createCommerceClient('https://merchant.example', {
+      fetchRequest: async (url, request) => {
+        assert.equal(url.href, `https://merchant.example${path}`)
+        assert.equal(request.method, 'POST')
+        assert.equal(request.redirect, 'error')
+        assert.equal(request.headers.authorization, 'Bearer fixture-session')
+        assert.deepEqual(JSON.parse(request.body), fixture.request)
+        return Response.json(fixture.response, { status: fixture.status })
+      },
+    })
+    assert.deepEqual(await client(path, 'fixture-session', fixture.request), {
+      status: fixture.status, body: fixture.response,
+    })
+  }
+})
+
+test('Merchant transport confines credentials to approved operations and caps replies', async () => {
+  assert.throws(() => createCommerceClient('http://merchant.example'))
+  assert.throws(() => createCommerceClient('https://merchant.example/v1'))
+  const confirmation = { cookie: 'fixture', origin: 'https://market.example' }
+  const client = createCommerceClient('https://merchant.example', {
+    fetchRequest: async (url, request) => {
+      assert.equal(url.pathname, '/v1/confirm/complete')
+      assert.equal(request.headers.cookie, '__Host-commerce-confirm=fixture')
+      assert.equal(request.headers.origin, confirmation.origin)
+      assert.equal(request.headers.authorization, undefined)
+      return new Response(' '.repeat(4097))
+    },
+  })
+  await assert.rejects(client('https://another.example', 'fixture-session', {}), /Invalid Commerce operation/)
+  await assert.rejects(client('/v1/market/session', null, {}, confirmation), /Invalid Commerce operation/)
+  await assert.rejects(
+    client('/v1/confirm/complete', null, { code: 'fixture', state: 'fixture' }, confirmation),
+    /response body is too large/,
+  )
+})
