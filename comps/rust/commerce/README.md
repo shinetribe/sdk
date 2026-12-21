@@ -53,18 +53,19 @@ target/debug/commerce-market-operator authority \
 The request file has one `operation` and one `request`. For example, an
 Authority enrollment read uses `{"operation":"enrollment","request":{"store":1,"seller":23}}`.
 Use the fields of the corresponding Commerce operator route inside `request`.
-The `authority` role handles `enroll` and `enrollment`. The `catalog` role
+The `authority` role handles `enroll`, `enrollment`, `by-review`, `bind-payer`,
+and `payer-binding`. The `catalog` role
 handles `assign`, `assignment`, `pending-proposals`, `proposal`,
 `proposal-status`, `decline`, `register`, `registration`, `approve`, and
 `approval`.
 
 Writes return `{"accepted":true}` on success. Reads return the scoped
-record or `null` for a confirmed absence. Rejected or unavailable calls exit
-nonzero. The command takes one listener identity and sends one request per
-invocation. After an uncertain write, read its committed state and compare it
-with the original reviewed request before deciding whether to replay it.
-Enrollment consumes an opaque reference to a decision completed by the
-verification authority.
+record or `null` for a confirmed absence. After an uncertain write the
+command uses the same listener identity to read committed state. A decline
+requires a recorded `declined` decision and the exact original proposal
+terms. If the read cannot confirm the original request, the command
+returns the original error and exits nonzero. Enrollment consumes an opaque
+reference to a decision completed by the verification authority.
 
 An application prepares a resource-bound purchase and retains its reference
 and exact terms. The buyer reviews and accepts those terms with their own

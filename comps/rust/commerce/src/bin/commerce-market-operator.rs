@@ -5,7 +5,8 @@ use shinetribe_commerce_sdk::{
     CatalogOperator, Error as CommerceError, MarketItemAssignment, MarketItemAssignmentStatus,
     MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope,
     MarketSellerEnrollment, MarketSellerRegistration, MarketSellerRegistrationStatus,
-    MarketSellerScope, OfferProposalScope, OfferProposalTerms, PendingOfferProposalQuery,
+    MarketSellerScope, OfferProposalScope, OfferProposalState, OfferProposalTerms,
+    PendingOfferProposalQuery,
 };
 use std::{error::Error, fs, process::ExitCode};
 
@@ -189,7 +190,27 @@ async fn catalog(client: CatalogOperator, action: CatalogAction) -> Result<Value
             .await?;
         }
         CatalogAction::Decline { store, terms } => {
-            client.decline_market_offer_proposal(store, &terms).await?;
+            let scope = OfferProposalScope {
+                store,
+                item: terms.item,
+                revision: terms.revision,
+            };
+            confirm_write(
+                client.decline_market_offer_proposal(store, &terms).await,
+                async {
+                    let status = client.offer_proposal_status(scope).await?;
+                    if !status.is_some_and(|status| status.state == OfferProposalState::Declined) {
+                        return Ok(None);
+                    }
+                    Ok(client
+                        .offer_proposal(scope)
+                        .await?
+                        .filter(|proposal| proposal.confirmation_limit_seconds.is_none())
+                        .map(|proposal| proposal.terms))
+                },
+                terms,
+            )
+            .await?;
         }
         CatalogAction::Assignment(scope) => {
             return Ok(serde_json::to_value(
