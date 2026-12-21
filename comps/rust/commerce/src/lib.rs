@@ -7,6 +7,7 @@ use std::{fmt, time::Duration};
 mod application_purchase;
 mod database_usage;
 mod inference;
+mod market;
 mod subscription;
 pub use application_purchase::{
     ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
@@ -16,6 +17,10 @@ pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{
     InferenceAdmission, InferenceEnvelope, InferenceFinish, InferenceHold, InferenceInvoice,
     InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,
+};
+pub use market::{
+    MarketCheckout, MarketCheckoutLine, MarketListing, MarketListings, MarketOrder,
+    MarketOrders, MarketReceipt, MarketReceiptLine, MarketSession,
 };
 pub use subscription::{
     ApplicationRenewalEvent, ApplicationSubscription, ApplicationSubscriptionAccess,
@@ -69,7 +74,7 @@ pub struct BillingSession {
 }
 
 #[derive(Serialize)]
-struct BillingSessionLookup {
+struct StoreLookup {
     store: u32,
 }
 
@@ -171,7 +176,7 @@ impl Client {
         self.send(
             "v1/billing/session",
             session,
-            &BillingSessionLookup { store },
+            &StoreLookup { store },
         )
         .await?
         .required()

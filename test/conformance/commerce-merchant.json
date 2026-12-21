@@ -30,6 +30,48 @@
     "status": 404,
     "response": {"error": "receipt_missing"}
   },
+  "market": {
+    "session": {
+      "request": {"store": 1},
+      "status": 200,
+      "response": {"actor": 1, "installation": 2, "attachmentRevision": 3}
+    },
+    "listings": {
+      "request": {"store": 1, "payer": 1, "afterItem": 0},
+      "status": 200,
+      "response": {
+        "listings": [{"item": 1, "seller": 2, "revision": 2, "unitPriceMinor": 2000, "returnWindowSeconds": 86400}],
+        "nextAfterItem": null
+      }
+    },
+    "checkout": {
+      "request": {
+        "store": 1, "payer": 1, "reference": "market-order", "amountMinor": 2600,
+        "lines": [{"item": 1, "revision": 2, "quantity": 1}, {"item": 5, "revision": 2, "quantity": 1}]
+      },
+      "status": 200,
+      "response": {
+        "amountMinor": 2600,
+        "lines": [
+          {"item": 1, "revision": 2, "seller": 2, "quantity": 1, "amountMinor": 2000, "returnWindowSeconds": 86400},
+          {"item": 5, "revision": 2, "seller": 3, "quantity": 1, "amountMinor": 600, "returnWindowSeconds": 3600}
+        ]
+      }
+    },
+    "missingReceipt": {
+      "request": {"store": 1, "payer": 1, "reference": "market-order"},
+      "status": 404,
+      "response": {"error": "receipt_missing"}
+    },
+    "orders": {
+      "request": {"store": 1, "payer": 1, "before": 42},
+      "status": 200,
+      "response": {
+        "orders": [{"reference": "market-order", "paidAt": 1000, "amountMinor": 2600}],
+        "nextBefore": 40
+      }
+    }
+  },
   "missingRoute": {"status": 404, "response": {"error": "route_not_found"}},
   "denied": {"status": 403, "response": {"error": "denied"}},
   "rejected": {"status": 409, "response": {"error": "rejected", "code": 7}},

@@ -1,9 +1,9 @@
 use super::*;
 use serde_json::{Value, json};
 
-const SCENARIOS: &str = include_str!("../../../../test/conformance/commerce-merchant.json");
+pub(super) const SCENARIOS: &str = include_str!("../../../../test/conformance/commerce-merchant.json");
 
-fn response(fixture: &Value) -> Response {
+pub(super) fn response(fixture: &Value) -> Response {
     Response {
         status: StatusCode::from_u16(fixture["status"].as_u64().unwrap() as u16).unwrap(),
         body: serde_json::to_vec(&fixture["response"]).unwrap(),
@@ -58,7 +58,7 @@ fn checkout_and_billing_match_merchant_wire_contract() {
         }
     );
     assert_eq!(
-        serde_json::to_value(BillingSessionLookup { store: 1 }).unwrap(),
+        serde_json::to_value(StoreLookup { store: 1 }).unwrap(),
         fixtures["billingSession"]["request"]
     );
     assert_eq!(

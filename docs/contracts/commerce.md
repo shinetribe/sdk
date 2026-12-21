@@ -13,3 +13,32 @@ Store, payer, and revision are positive unsigned 32-bit integers. Item and quant
 `401` asks for a Merchant session. `403` denies the caller's current payer or store scope. A receipt lookup returning `404` with `error: "receipt_missing"` has no matching receipt. Other `404` responses are service errors. `409` with `error: "rejected"` and an integer `code` is a business rejection. A transport failure or `503` can leave checkout uncertain. Use the original reference to recover. The SDK performs no automatic retries and caps response reads at 4 KiB.
 
 The [conformance fixtures](../../test/conformance/commerce-merchant.json) capture the request and response examples for these operations.
+
+## Farm Goods Market
+
+The Rust client uses the same Merchant HTTPS transport and payer scoping for
+Market. `market_session` returns the authorized actor, installation, and
+attachment revision. Pair it with `billing_session` and check that both
+resolve to the trusted Market context before using the returned payer.
+
+| POST path | Request JSON fields | Success |
+| --- | --- | --- |
+| `/v1/market/session` | `store` | `actor`, `installation`, `attachmentRevision` |
+| `/v1/market/listings` | `store`, `payer`, `afterItem` | `listings`, `nextAfterItem` |
+| `/v1/market/checkout` | `store`, `payer`, `reference`, `lines`, `amountMinor` | Accepted `lines`, `amountMinor` |
+| `/v1/market/receipt` | `store`, `payer`, `reference` | Accepted `lines`, `amountMinor` |
+| `/v1/market/orders` | `store`, `payer`, `before` | `orders`, `nextBefore` |
+
+Listings and checkout require `commerce.shop-market`. Order history and
+receipt lookup require `commerce.view-order`. Both cursors start at zero.
+Pass the returned cursor for the next page. A null cursor ends pagination.
+Order history reports `paidAt` in Unix seconds.
+
+Each checkout line specifies `item`, `revision`, and `quantity`. Preserve
+the reference, exact line selection, and accepted total for recovery. A
+successful checkout or exact replay returns the accepted lines with their
+seller, settled amount, and return window. An authorized receipt lookup
+returns the same paid terms. `market_receipt` returns `None` only for
+Commerce's explicit `receipt_missing` response. Denials and failures remain
+service errors. The [Market fixtures](../../test/conformance/commerce-merchant.json)
+cover accepted terms, cursor paging, and receipt lookup.

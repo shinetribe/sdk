@@ -26,6 +26,11 @@ caller's Merchant credential and store. Check the returned actor and
 installation against the application's trusted context before using the payer.
 Use `Client::with_tls_root` when the ingress uses a private CA.
 
+Use `Client::market_session`, `market_listings`, `market_checkout`,
+`market_receipt`, and `market_orders` for a Market backend. Market checkout
+returns the accepted lines and seller allocations. Keep the original
+`MarketCheckout` reference and terms for recovery.
+
 An application prepares a resource-bound purchase and retains its reference
 and exact terms. The buyer reviews and accepts those terms with their own
 session. The application reads the receipt before provisioning and reports
