@@ -65,6 +65,10 @@ cover accepted terms, cursor paging, and receipt lookup.
 
 ### Application purchase acceptance
 
+`Client::check_home_consent_contract` reads `/v1/billing/consent-contract`
+without a Merchant credential. It requires revision 1 and
+`payerBindingFence: true` before Home renders or accepts a consent form.
+
 Home accepts a purchase through `accept_application_purchase_for_binding`
 with `payerBindingRevision` from the Billing session. The revision is
 optional in session replies for compatibility with older ingress. Home

@@ -190,6 +190,26 @@ impl Client {
             .required()
     }
 
+    /// Require support for payer-bound Home purchase and recurring consent.
+    pub async fn check_home_consent_contract(&self) -> Result<(), Error> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Contract {
+            revision: u32,
+            payer_binding_fence: bool,
+        }
+        let endpoint = self
+            .origin
+            .join("v1/billing/consent-contract")
+            .map_err(|_| Error::InvalidOrigin)?;
+        let contract: Contract = send_request(self.http.get(endpoint)).await?.required()?;
+        if contract.revision == 1 && contract.payer_binding_fence {
+            Ok(())
+        } else {
+            Err(Error::InvalidResponse)
+        }
+    }
+
     /// Following an uncertain result, look up the original reference or replay
     /// the original checkout request with that same reference and accepted terms.
     pub async fn checkout(&self, session: &str, request: &Checkout<'_>) -> Result<Receipt, Error> {
