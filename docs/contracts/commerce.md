@@ -43,6 +43,17 @@ Commerce's explicit `receipt_missing` response. Denials and failures remain
 service errors. The [Market fixtures](../../test/conformance/commerce-merchant.json)
 cover accepted terms, cursor paging, and receipt lookup.
 
+### Application fulfillment status
+
+`AuthorityOperator::application_fulfillment_status` posts `store`, `payer`,
+and `reference` to `/v1/authority/application-purchases/fulfillment/status`
+on the pinned Authority mTLS listener. The reply contains `installation`,
+`attachmentRevision`, and the committed fulfillment state. An exact
+`purchase_missing` response returns `None`. Use the read after an uncertain
+outcome or attachment replacement to distinguish a pending payment from
+confirmed fulfillment or a recorded decline. It grants no new ability to
+submit a fulfillment outcome.
+
 ### Private Market operators
 
 Commerce Core owns the private operator wire contracts. The Rust

@@ -17,7 +17,8 @@ pub use application_purchase::{
     ApplicationPurchaseState, ApplicationPurchaseTerms,
 };
 pub use authority_operator::{
-    AuthorityOperator, MarketSellerEnrollment, MarketSellerEnrollmentStatus,
+    ApplicationFulfillmentState, ApplicationFulfillmentStatus, AuthorityOperator,
+    MarketSellerEnrollment, MarketSellerEnrollmentStatus,
 };
 pub use catalog_operator::{
     CatalogOperator, MarketItemAssignment, MarketOfferApproval, MarketOfferApprovalStatus,

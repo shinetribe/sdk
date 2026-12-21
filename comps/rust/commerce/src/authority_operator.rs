@@ -1,8 +1,10 @@
-use crate::{Error, private_operator::PrivateOperator};
+use crate::{Error, Scope, private_operator::PrivateOperator};
 use serde::{Deserialize, Serialize};
 
 const MARKET_SELLER_ACCOUNT: &str = "v1/authority/market/seller-account";
 const MARKET_SELLER_ACCOUNT_STATUS: &str = "v1/authority/market/seller-account/status";
+const APPLICATION_FULFILLMENT_STATUS: &str =
+    "v1/authority/application-purchases/fulfillment/status";
 
 /// A client for the private Authority listener using its pinned operator identity.
 #[derive(Clone)]
@@ -19,6 +21,32 @@ pub struct MarketSellerEnrollment<'a> {
 #[derive(Debug, Deserialize, Eq, PartialEq)]
 pub struct MarketSellerEnrollmentStatus {
     pub approval: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum ApplicationFulfillmentState {
+    Prepared,
+    Expired,
+    AwaitingFulfillment,
+    Fulfilled,
+    Declined,
+    Retired,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationFulfillmentStatus {
+    pub installation: u32,
+    pub attachment_revision: u32,
+    pub state: ApplicationFulfillmentState,
+}
+
+#[derive(Serialize)]
+struct FulfillmentLookup<'a> {
+    #[serde(flatten)]
+    scope: Scope,
+    reference: &'a str,
 }
 
 impl AuthorityOperator {
@@ -53,5 +81,51 @@ impl AuthorityOperator {
             )
             .await?
             .optional(Some("seller_enrollment_not_found"))
+    }
+
+    /// Read the recorded outcome and original application attachment for a purchase.
+    pub async fn application_fulfillment_status(
+        &self,
+        scope: Scope,
+        reference: &str,
+    ) -> Result<Option<ApplicationFulfillmentStatus>, Error> {
+        self.0
+            .post(
+                APPLICATION_FULFILLMENT_STATUS,
+                &FulfillmentLookup { scope, reference },
+            )
+            .await?
+            .optional(Some("purchase_missing"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::response;
+    use serde_json::json;
+
+    #[test]
+    fn fulfillment_status_reports_the_original_attachment_and_pending_state() {
+        let lookup = FulfillmentLookup {
+            scope: Scope { store: 1, payer: 4 },
+            reference: "site-purchase",
+        };
+        assert_eq!(
+            serde_json::to_value(lookup).unwrap(),
+            json!({"store": 1, "payer": 4, "reference": "site-purchase"}),
+        );
+        let status = response(&json!({
+            "status": 200,
+            "response": {"installation": 3, "attachmentRevision": 2, "state": "awaitingFulfillment"}
+        }));
+        assert_eq!(
+            status.optional(Some("purchase_missing")).unwrap(),
+            Some(ApplicationFulfillmentStatus {
+                installation: 3,
+                attachment_revision: 2,
+                state: ApplicationFulfillmentState::AwaitingFulfillment,
+            }),
+        );
     }
 }
