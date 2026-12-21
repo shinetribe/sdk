@@ -1,4 +1,17 @@
 {
+  "sellerOfferProposal": {
+    "request": {
+      "store": 1,
+      "payer": 23,
+      "item": 5,
+      "revision": 1,
+      "unitPriceMinor": 600,
+      "returnWindowSeconds": 3600,
+      "confirmationLimitSeconds": 60
+    },
+    "status": 200,
+    "response": {"accepted": true}
+  },
   "checkout": {
     "request": {"store": 1, "payer": 1, "reference": "checkout-123", "item": 1, "revision": 1, "quantity": 1},
     "status": 200,

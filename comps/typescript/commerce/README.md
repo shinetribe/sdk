@@ -21,5 +21,9 @@ responses at 4 KiB, rejects redirects, and leaves retry decisions to the
 caller. JavaScript consumers must use amounts and cursors representable as
 safe integers.
 
+To submit an Offer revision for review, call `/v1/catalog/offer-proposals`
+with a seller-authorized session and the seller account in `payer`.
+An accepted proposal still requires Catalog approval before it is payable.
+
 Build with `npm ci` and `npm run build`. Run `npm test` to check the shared
 Market wire fixtures and transport.

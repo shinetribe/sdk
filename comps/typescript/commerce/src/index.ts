@@ -46,6 +46,16 @@ export interface MarketOrder {
   amountMinor: number
 }
 
+export interface SellerOfferProposal extends Scope {
+  /** Supply the seller account as the wire `payer`. */
+  payer: number
+  item: number
+  revision: number
+  unitPriceMinor: number
+  returnWindowSeconds: number
+  confirmationLimitSeconds?: number
+}
+
 interface MerchantContracts {
   '/v1/confirm/complete': [{ code: string; state: string }, { session: string }]
   '/v1/billing/session': [{ store: number }, MarketSession & { payer: number }]
@@ -54,6 +64,7 @@ interface MerchantContracts {
   '/v1/market/checkout': [MarketCheckout, MarketReceipt]
   '/v1/market/receipt': [Scope & { reference: string }, MarketReceipt]
   '/v1/market/orders': [Scope & { before: number }, { orders: MarketOrder[]; nextBefore: number | null }]
+  '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
 }
 
 const merchantRoutes = {
@@ -64,6 +75,7 @@ const merchantRoutes = {
   '/v1/market/checkout': true,
   '/v1/market/receipt': true,
   '/v1/market/orders': true,
+  '/v1/catalog/offer-proposals': true,
 } satisfies Record<keyof MerchantContracts, true>
 
 interface ConfirmBrowser {
