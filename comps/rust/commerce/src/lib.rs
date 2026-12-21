@@ -5,10 +5,15 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fmt, time::Duration};
 
 mod application_purchase;
+mod inference;
 mod subscription;
 pub use application_purchase::{
     ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
     ApplicationPurchaseState, ApplicationPurchaseTerms,
+};
+pub use inference::{
+    InferenceAdmission, InferenceEnvelope, InferenceFinish, InferenceHold, InferenceInvoice,
+    InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,
 };
 pub use subscription::{
     ApplicationSubscription, ApplicationSubscriptionAccess, ApplicationSubscriptionReview,
