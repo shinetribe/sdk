@@ -5,9 +5,15 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fmt, time::Duration};
 
 mod application_purchase;
+mod subscription;
 pub use application_purchase::{
     ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
     ApplicationPurchaseState, ApplicationPurchaseTerms,
+};
+pub use subscription::{
+    PlanCadence, SubscriptionEnrollment, SubscriptionPeriod, SubscriptionPlan,
+    SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalTarget, SubscriptionSelection,
+    SubscriptionStatus,
 };
 
 const MAX_RESPONSE_BYTES: usize = 4096;
