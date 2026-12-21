@@ -11,6 +11,7 @@ pub use application_purchase::{
     ApplicationPurchaseState, ApplicationPurchaseTerms,
 };
 pub use subscription::{
+    ApplicationSubscription, ApplicationSubscriptionAccess, ApplicationSubscriptionReview,
     PlanCadence, SubscriptionEnrollment, SubscriptionPeriod, SubscriptionPlan,
     SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalTarget, SubscriptionSelection,
     SubscriptionStatus,
@@ -231,17 +232,23 @@ impl Response {
     }
 
     fn decode<T: DeserializeOwned>(self, receipt_lookup: bool) -> Result<Option<T>, Error> {
+        self.optional(receipt_lookup.then_some("receipt_missing"))
+    }
+
+    fn optional<T: DeserializeOwned>(
+        self,
+        missing_error: Option<&str>,
+    ) -> Result<Option<T>, Error> {
         if self.status == StatusCode::OK {
             return serde_json::from_slice(&self.body)
                 .map(Some)
                 .map_err(|_| Error::InvalidResponse);
         }
         let problem = serde_json::from_slice::<ServiceError>(&self.body).ok();
-        if receipt_lookup
-            && self.status == StatusCode::NOT_FOUND
+        if self.status == StatusCode::NOT_FOUND
             && problem
                 .as_ref()
-                .is_some_and(|p| p.error == "receipt_missing")
+                .is_some_and(|p| Some(p.error.as_str()) == missing_error)
         {
             return Ok(None);
         }

@@ -1,7 +1,6 @@
-use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
-use super::{Client, Error, Scope, ServiceError};
+use super::{Client, Error, Scope};
 
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct SubscriptionSelection {
@@ -99,6 +98,50 @@ struct Reenrollment<'a> {
     expected_generation: u32,
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationSubscription<'a> {
+    #[serde(flatten)]
+    pub selection: SubscriptionSelection,
+    pub resource_ref: &'a str,
+    pub seller: u32,
+    pub amount_minor: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum ApplicationSubscriptionReview {
+    Payable {
+        item: u8,
+        revision: u32,
+        plan: SubscriptionPlan,
+    },
+    Enrolled {
+        status: SubscriptionStatus,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationSubscriptionAccess {
+    pub has_access: bool,
+    pub paid_through: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ApplicationLookup<'a> {
+    #[serde(flatten)]
+    scope: Scope,
+    resource_ref: &'a str,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Cancellation {
+    paid_through: u64,
+}
+
 impl Client {
     pub async fn quote_subscription(
         &self,
@@ -164,24 +207,17 @@ impl Client {
         item: u8,
         generation: u32,
     ) -> Result<Option<SubscriptionRenewalTarget>, Error> {
-        let response = self
-            .send(
-                "v1/subscription/plan-change-target",
-                session,
-                &SubscriptionLookup {
-                    scope,
-                    item,
-                    generation: Some(generation),
-                },
-            )
-            .await?;
-        if response.status == StatusCode::NOT_FOUND
-            && serde_json::from_slice::<ServiceError>(&response.body)
-                .is_ok_and(|problem| problem.error == "renewal_missing")
-        {
-            return Ok(None);
-        }
-        response.required().map(Some)
+        self.send(
+            "v1/subscription/plan-change-target",
+            session,
+            &SubscriptionLookup {
+                scope,
+                item,
+                generation: Some(generation),
+            },
+        )
+        .await?
+        .optional(Some("renewal_missing"))
     }
 
     pub async fn accept_subscription_plan_change(
@@ -206,11 +242,6 @@ impl Client {
         item: u8,
         generation: u32,
     ) -> Result<u64, Error> {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Cancellation {
-            paid_through: u64,
-        }
         self.send(
             "v1/subscription/cancel",
             session,
@@ -218,6 +249,81 @@ impl Client {
                 scope,
                 item,
                 generation: Some(generation),
+            },
+        )
+        .await?
+        .required::<Cancellation>()
+        .map(|cancelled| cancelled.paid_through)
+    }
+
+    pub async fn prepare_application_subscription(
+        &self,
+        session: &str,
+        request: &ApplicationSubscription<'_>,
+    ) -> Result<(), Error> {
+        self.send("v1/application-subscriptions/prepare", session, request)
+            .await?
+            .required()
+    }
+
+    pub async fn review_application_subscription(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+    ) -> Result<ApplicationSubscriptionReview, Error> {
+        self.send(
+            "v1/application-subscriptions/review",
+            session,
+            &ApplicationLookup {
+                scope,
+                resource_ref,
+            },
+        )
+        .await?
+        .required()
+    }
+
+    pub async fn enroll_application_subscription(
+        &self,
+        session: &str,
+        request: &ApplicationSubscription<'_>,
+    ) -> Result<SubscriptionPeriod, Error> {
+        self.send("v1/application-subscriptions/enroll", session, request)
+            .await?
+            .required()
+    }
+
+    pub async fn application_subscription_access(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+    ) -> Result<Option<ApplicationSubscriptionAccess>, Error> {
+        self.send(
+            "v1/application-subscriptions/access",
+            session,
+            &ApplicationLookup {
+                scope,
+                resource_ref,
+            },
+        )
+        .await?
+        .optional(Some("subscription_missing"))
+    }
+
+    pub async fn cancel_application_subscription(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+    ) -> Result<u64, Error> {
+        self.send(
+            "v1/application-subscriptions/cancel",
+            session,
+            &ApplicationLookup {
+                scope,
+                resource_ref,
             },
         )
         .await?
