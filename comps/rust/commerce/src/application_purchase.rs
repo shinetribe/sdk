@@ -1,0 +1,137 @@
+use serde::{Deserialize, Serialize};
+
+use super::{Client, Error, Receipt, ReceiptLookup, Scope};
+
+/// The exact terms binding a prepaid purchase to an application resource.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPurchaseTerms {
+    pub resource_ref: String,
+    pub item: u8,
+    pub revision: u32,
+    pub seller: u32,
+    pub amount_minor: u64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ApplicationPurchase<'a> {
+    #[serde(flatten)]
+    pub scope: Scope,
+    pub reference: &'a str,
+    #[serde(flatten)]
+    pub terms: &'a ApplicationPurchaseTerms,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum ApplicationPurchaseState {
+    Payable,
+    Paid,
+    Expired,
+    Declined,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ApplicationPurchaseReview {
+    pub terms: ApplicationPurchaseTerms,
+    pub state: ApplicationPurchaseState,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPurchaseOutcome {
+    pub refunded_minor: u64,
+}
+
+#[derive(Serialize)]
+struct Finish<'a> {
+    #[serde(flatten)]
+    lookup: ReceiptLookup<'a>,
+    fulfilled: bool,
+}
+
+impl Client {
+    pub async fn prepare_application_purchase(
+        &self,
+        session: &str,
+        purchase: &ApplicationPurchase<'_>,
+    ) -> Result<(), Error> {
+        self.send("v1/application-purchases/prepare", session, purchase)
+            .await?
+            .required()
+    }
+
+    pub async fn review_application_purchase(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+    ) -> Result<ApplicationPurchaseReview, Error> {
+        self.send(
+            "v1/application-purchases/review",
+            session,
+            &ReceiptLookup { scope, reference },
+        )
+        .await?
+        .required()
+    }
+
+    pub async fn accept_application_purchase(
+        &self,
+        session: &str,
+        purchase: &ApplicationPurchase<'_>,
+    ) -> Result<Receipt, Error> {
+        self.send("v1/application-purchases/accept", session, purchase)
+            .await?
+            .required()
+    }
+
+    pub async fn application_purchase_receipt(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+    ) -> Result<Option<ApplicationPurchaseTerms>, Error> {
+        self.send(
+            "v1/application-purchases/receipt",
+            session,
+            &ReceiptLookup { scope, reference },
+        )
+        .await?
+        .decode(true)
+    }
+
+    pub async fn finish_application_purchase(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+        fulfilled: bool,
+    ) -> Result<ApplicationPurchaseOutcome, Error> {
+        self.send(
+            "v1/application-purchases/finish",
+            session,
+            &Finish {
+                lookup: ReceiptLookup { scope, reference },
+                fulfilled,
+            },
+        )
+        .await?
+        .required()
+    }
+
+    pub async fn retire_expired_application_purchase(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+    ) -> Result<(), Error> {
+        self.send(
+            "v1/application-purchases/retire",
+            session,
+            &ReceiptLookup { scope, reference },
+        )
+        .await?
+        .required()
+    }
+}

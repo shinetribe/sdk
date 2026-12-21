@@ -14,6 +14,17 @@
     "status": 200,
     "response": {"actor": 1, "installation": 2, "attachmentRevision": 3, "payer": 4}
   },
+  "applicationPurchase": {
+    "request": {
+      "store": 1, "payer": 1, "reference": "site-purchase", "resourceRef": "site:fixture",
+      "item": 1, "revision": 1, "seller": 2, "amountMinor": 2000
+    },
+    "status": 200,
+    "response": {
+      "terms": {"resourceRef": "site:fixture", "item": 1, "revision": 1, "seller": 2, "amountMinor": 2000},
+      "state": "payable"
+    }
+  },
   "missingReceipt": {
     "request": {"store": 1, "payer": 1, "reference": "checkout-123"},
     "status": 404,

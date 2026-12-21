@@ -25,3 +25,9 @@ Use `Client::billing_session` to resolve the provisioned payer from the
 caller's Merchant credential and store. Check the returned actor and
 installation against the application's trusted context before using the payer.
 Use `Client::with_tls_root` when the ingress uses a private CA.
+
+An application prepares a resource-bound purchase and retains its reference
+and exact terms. The buyer reviews and accepts those terms with their own
+session. The application reads the receipt before provisioning and reports
+the outcome with `finish_application_purchase`. Replay an uncertain request
+using the original reference.

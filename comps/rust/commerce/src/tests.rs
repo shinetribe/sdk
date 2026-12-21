@@ -14,6 +14,20 @@ fn response(fixture: &Value) -> Response {
 fn checkout_and_billing_match_merchant_wire_contract() {
     let fixtures: Value = serde_json::from_str(SCENARIOS).unwrap();
     let scope = Scope { store: 1, payer: 1 };
+    let application = &fixtures["applicationPurchase"];
+    let review = response(application)
+        .required::<ApplicationPurchaseReview>()
+        .unwrap();
+    assert_eq!(review.state, ApplicationPurchaseState::Payable);
+    assert_eq!(
+        serde_json::to_value(ApplicationPurchase {
+            scope,
+            reference: "site-purchase",
+            terms: &review.terms,
+        })
+        .unwrap(),
+        application["request"]
+    );
     let request = Checkout {
         scope,
         reference: "checkout-123",
