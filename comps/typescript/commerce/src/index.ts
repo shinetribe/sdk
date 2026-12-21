@@ -24,6 +24,7 @@ export interface MarketCheckoutLine {
 }
 
 export interface MarketCheckout extends Scope {
+  attachmentRevision: number
   reference: string
   lines: readonly MarketCheckoutLine[]
   amountMinor: number
@@ -64,7 +65,8 @@ interface MerchantContracts {
   '/v1/market/session': [{ store: number }, MarketSession]
   '/v1/market/listings': [Scope & { afterItem: number }, { listings: MarketListing[]; nextAfterItem: number | null }]
   '/v1/market/checkout': [MarketCheckout, MarketReceipt]
-  '/v1/market/receipt': [Scope & { reference: string }, MarketReceipt]
+  '/v1/market/receipt': [Scope & { attachmentRevision: number; reference: string }, MarketReceipt]
+  '/v1/market/checkout/retire': [Scope & { attachmentRevision: number; reference: string }, { retired: true }]
   '/v1/market/orders': [Scope & { before: number }, { orders: MarketOrder[]; nextBefore: number | null }]
   '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
   '/v1/catalog/offer-proposals/status': [Scope & { item: number; revision: number }, { state: OfferProposalState }]
@@ -77,6 +79,7 @@ const merchantRoutes = {
   '/v1/market/listings': true,
   '/v1/market/checkout': true,
   '/v1/market/receipt': true,
+  '/v1/market/checkout/retire': true,
   '/v1/market/orders': true,
   '/v1/catalog/offer-proposals': true,
   '/v1/catalog/offer-proposals/status': true,

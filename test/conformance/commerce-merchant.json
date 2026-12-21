@@ -64,7 +64,7 @@
     },
     "checkout": {
       "request": {
-        "store": 1, "payer": 1, "reference": "market-order", "amountMinor": 2600,
+        "store": 1, "payer": 1, "attachmentRevision": 3, "reference": "market-order", "amountMinor": 2600,
         "lines": [{"item": 1, "revision": 2, "quantity": 1}, {"item": 5, "revision": 2, "quantity": 1}]
       },
       "status": 200,
@@ -77,9 +77,9 @@
       }
     },
     "missingReceipt": {
-      "request": {"store": 1, "payer": 1, "reference": "market-order"},
+      "request": {"store": 1, "payer": 1, "attachmentRevision": 3, "reference": "market-order"},
       "status": 404,
-      "response": {"error": "receipt_missing"}
+      "response": {"error": "market_receipt_missing"}
     },
     "orders": {
       "request": {"store": 1, "payer": 1, "before": 42},

@@ -51,6 +51,7 @@ fn market_orders_and_checkout_match_the_merchant_wire_contract() {
     assert_eq!(
         to_value(MarketCheckout {
             scope,
+            attachment_revision: 3,
             reference,
             lines: &lines,
             amount_minor: 2600
@@ -71,12 +72,17 @@ fn market_orders_and_checkout_match_the_merchant_wire_contract() {
         [(2, 2000, 86400), (3, 600, 3600)]
     );
     assert_eq!(
-        to_value(ReceiptLookup { scope, reference }).unwrap(),
+        to_value(MarketReceiptLookup {
+            scope,
+            attachment_revision: 3,
+            reference
+        })
+        .unwrap(),
         market["missingReceipt"]["request"]
     );
     assert_eq!(
         response(&market["missingReceipt"])
-            .decode::<MarketReceipt>(true)
+            .optional::<MarketReceipt>(Some("market_receipt_missing"))
             .unwrap(),
         None
     );

@@ -1,4 +1,4 @@
-use super::{Client, Error, ReceiptLookup, Scope, StoreLookup};
+use super::{Client, Error, Scope, StoreLookup};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -47,6 +47,7 @@ pub struct MarketCheckoutLine {
 pub struct MarketCheckout<'a> {
     #[serde(flatten)]
     pub scope: Scope,
+    pub attachment_revision: u32,
     pub reference: &'a str,
     pub lines: &'a [MarketCheckoutLine],
     pub amount_minor: u64,
@@ -92,6 +93,15 @@ struct OrdersLookup {
     before: u64,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MarketReceiptLookup<'a> {
+    #[serde(flatten)]
+    scope: Scope,
+    attachment_revision: u32,
+    reference: &'a str,
+}
+
 impl Client {
     pub async fn market_session(&self, session: &str, store: u32) -> Result<MarketSession, Error> {
         self.send("v1/market/session", session, &StoreLookup { store })
@@ -130,15 +140,50 @@ impl Client {
         &self,
         session: &str,
         scope: Scope,
+        attachment_revision: u32,
         reference: &str,
     ) -> Result<Option<MarketReceipt>, Error> {
         self.send(
             "v1/market/receipt",
             session,
-            &ReceiptLookup { scope, reference },
+            &MarketReceiptLookup {
+                scope,
+                attachment_revision,
+                reference,
+            },
         )
         .await?
-        .decode(true)
+        .optional(Some("market_receipt_missing"))
+    }
+
+    /// Retire an unused reference so it cannot be paid by a delayed checkout.
+    pub async fn retire_market_checkout(
+        &self,
+        session: &str,
+        scope: Scope,
+        attachment_revision: u32,
+        reference: &str,
+    ) -> Result<(), Error> {
+        #[derive(Deserialize)]
+        struct Retirement {
+            retired: bool,
+        }
+        let result: Retirement = self
+            .send(
+                "v1/market/checkout/retire",
+                session,
+                &MarketReceiptLookup {
+                    scope,
+                    attachment_revision,
+                    reference,
+                },
+            )
+            .await?
+            .required()?;
+        if !result.retired {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(())
     }
 
     /// Start at zero, then pass each returned `next_before`.
