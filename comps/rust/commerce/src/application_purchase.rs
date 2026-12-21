@@ -81,9 +81,14 @@ impl Client {
         session: &str,
         purchase: &ApplicationPurchase<'_>,
     ) -> Result<Receipt, Error> {
-        self.send("v1/application-purchases/accept", session, purchase)
+        let receipt: Receipt = self
+            .send("v1/application-purchases/accept", session, purchase)
             .await?
-            .required()
+            .required()?;
+        if receipt.amount_minor != purchase.terms.amount_minor {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(receipt)
     }
 
     pub async fn application_purchase_receipt(
