@@ -15,8 +15,13 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt"], optional = true }
 
 [features]
+authority-operator = ["dep:tokio"]
 market-operator = ["dep:tokio"]
 
 [[bin]]
 name = "commerce-market-operator"
 required-features = ["market-operator"]
+
+[[bin]]
+name = "commerce-application-fulfillment-status"
+required-features = ["authority-operator"]

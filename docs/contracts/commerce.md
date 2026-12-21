@@ -74,6 +74,13 @@ outcome or attachment replacement to distinguish a pending payment from
 confirmed fulfillment or a recorded decline. It grants no new ability to
 submit a fulfillment outcome.
 
+Build the read-only operator command with `cargo build -p
+shinetribe-commerce-sdk --features authority-operator --bin
+commerce-application-fulfillment-status`. Pass the HTTPS Authority origin,
+private CA, pinned PEM identity, store, payer, and original reference. It
+returns the status as JSON or `null` for confirmed absence. It exits nonzero
+when the lookup fails.
+
 ### Private Market operators
 
 Commerce Core owns the private operator wire contracts. The Rust

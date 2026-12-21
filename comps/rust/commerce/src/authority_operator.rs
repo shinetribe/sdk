@@ -24,7 +24,7 @@ pub struct MarketSellerEnrollmentStatus {
     pub approval: String,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ApplicationFulfillmentState {
     Prepared,
@@ -35,7 +35,7 @@ pub enum ApplicationFulfillmentState {
     Retired,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationFulfillmentStatus {
     pub installation: u32,
