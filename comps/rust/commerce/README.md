@@ -24,7 +24,8 @@ Store the checkout reference and terms before submission. If the outcome is unce
 Use `Client::billing_session` to resolve the provisioned payer from the
 caller's Merchant credential and store. Check the returned actor and
 installation against the application's trusted context before using the payer.
-Use `Client::with_tls_root` when the ingress uses a private CA.
+Use `Client::with_tls_root` when the ingress uses a private CA. An explicitly
+supplied CA bundle must contain at least one PEM certificate.
 
 Use `Client::market_session`, `market_listings`, `market_checkout`,
 `market_receipt`, and `market_orders` for a Market backend. Market checkout

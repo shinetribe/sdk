@@ -12,6 +12,24 @@ pub(super) fn response(fixture: &Value) -> Response {
 }
 
 #[test]
+fn supplied_tls_roots_cannot_be_silently_ignored() {
+    for invalid in [
+        b"".as_slice(),
+        b"not a certificate",
+        b"-----BEGIN CERTIFICATE-----\n",
+    ] {
+        assert!(matches!(
+            Client::with_tls_root("https://commerce.example", Some(invalid)),
+            Err(Error::InvalidTlsRoot)
+        ));
+        assert!(matches!(
+            CatalogOperator::new("https://catalog.example", invalid, b""),
+            Err(Error::InvalidTlsRoot)
+        ));
+    }
+}
+
+#[test]
 fn checkout_and_billing_match_merchant_wire_contract() {
     let fixtures: Value = serde_json::from_str(SCENARIOS).unwrap();
     let scope = Scope { store: 1, payer: 1 };

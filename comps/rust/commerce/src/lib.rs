@@ -93,6 +93,7 @@ pub struct Receipt {
 #[derive(Debug)]
 pub enum Error {
     InvalidOrigin,
+    InvalidTlsRoot,
     Transport(reqwest::Error),
     InvalidResponse,
     Service {
@@ -105,6 +106,7 @@ impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidOrigin => f.write_str("Commerce requires an HTTPS origin"),
+            Self::InvalidTlsRoot => f.write_str("Commerce TLS root must contain PEM certificates"),
             Self::Transport(_) => f.write_str("Commerce transport failed"),
             Self::InvalidResponse => f.write_str("invalid Commerce response"),
             Self::Service {
@@ -152,8 +154,7 @@ impl Client {
         let origin = https_origin(origin)?;
         let mut http = http_builder();
         if let Some(pem) = root_pem {
-            let root = reqwest::Certificate::from_pem(pem).map_err(Error::Transport)?;
-            http = http.add_root_certificate(root);
+            http = add_tls_roots(http, pem)?;
         }
         let http = http.build().map_err(Error::Transport)?;
         Ok(Self { origin, http })
@@ -225,6 +226,20 @@ fn http_builder() -> reqwest::ClientBuilder {
         .redirect(Policy::none())
         .retry(reqwest::retry::never())
         .timeout(Duration::from_secs(10))
+}
+
+fn add_tls_roots(
+    mut http: reqwest::ClientBuilder,
+    pem: &[u8],
+) -> Result<reqwest::ClientBuilder, Error> {
+    let roots = reqwest::Certificate::from_pem_bundle(pem).map_err(|_| Error::InvalidTlsRoot)?;
+    if roots.is_empty() {
+        return Err(Error::InvalidTlsRoot);
+    }
+    for root in roots {
+        http = http.add_root_certificate(root);
+    }
+    Ok(http)
 }
 
 async fn send_request(request: reqwest::RequestBuilder) -> Result<Response, Error> {
