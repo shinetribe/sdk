@@ -5,12 +5,14 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{fmt, time::Duration};
 
 mod application_purchase;
+mod database_usage;
 mod inference;
 mod subscription;
 pub use application_purchase::{
     ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
     ApplicationPurchaseState, ApplicationPurchaseTerms,
 };
+pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
 pub use inference::{
     InferenceAdmission, InferenceEnvelope, InferenceFinish, InferenceHold, InferenceInvoice,
     InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,
@@ -25,7 +27,7 @@ pub use subscription::{
 const MAX_RESPONSE_BYTES: usize = 4096;
 
 /// The store and payer selected by the caller's authorized Commerce session.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Scope {
     pub store: u32,
     pub payer: u32,
