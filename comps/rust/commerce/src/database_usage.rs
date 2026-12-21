@@ -38,12 +38,25 @@ impl Client {
         session: &str,
         observation: &DatabaseUsageObservation,
     ) -> Result<DatabaseUsagePreview, Error> {
-        self.send(
-            "v1/application-subscriptions/database-usage",
-            session,
-            observation,
-        )
-        .await?
-        .required()
+        let preview: DatabaseUsagePreview = self
+            .send(
+                "v1/application-subscriptions/database-usage",
+                session,
+                observation,
+            )
+            .await?
+            .required()?;
+        if preview.rate_card_revision != observation.rate_card_revision
+            || preview.metered_usage_units != observation.usage_units
+            || preview.overage_usage_units
+                != observation
+                    .usage_units
+                    .saturating_sub(preview.included_usage_units)
+            || preview.recurring_minor.checked_add(preview.overage_minor)
+                != Some(preview.total_minor)
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(preview)
     }
 }
