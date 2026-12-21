@@ -18,6 +18,14 @@ the Rust client defaults it to false.
 
 The [conformance fixtures](../../test/conformance/commerce-merchant.json) capture the request and response examples for these operations.
 
+## Database usage preview
+
+`preview_database_usage` requires the authoritative `observation` in the
+response to match the request, including its store, payer, Site, observation
+ID, occurrence, rate revision, quantity, and time window. A missing or different
+observation returns `InvalidResponse`. Existing preview amounts and the
+per-observation, non-debit contract are unchanged.
+
 ## Farm Goods Market
 
 The Rust and TypeScript clients use the same Merchant HTTPS transport and payer

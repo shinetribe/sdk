@@ -32,13 +32,20 @@ pub struct DatabaseUsagePreview {
     pub total_minor: u64,
 }
 
+#[derive(Deserialize)]
+struct BoundDatabaseUsagePreview {
+    observation: DatabaseUsageObservation,
+    #[serde(flatten)]
+    preview: DatabaseUsagePreview,
+}
+
 impl Client {
     pub async fn preview_database_usage(
         &self,
         session: &str,
         observation: &DatabaseUsageObservation,
     ) -> Result<DatabaseUsagePreview, Error> {
-        let preview: DatabaseUsagePreview = self
+        let bound: BoundDatabaseUsagePreview = self
             .send(
                 "v1/application-subscriptions/database-usage",
                 session,
@@ -46,7 +53,9 @@ impl Client {
             )
             .await?
             .required()?;
-        if preview.rate_card_revision != observation.rate_card_revision
+        let preview = bound.preview;
+        if &bound.observation != observation
+            || preview.rate_card_revision != observation.rate_card_revision
             || preview.metered_usage_units != observation.usage_units
             || preview.overage_usage_units
                 != observation
