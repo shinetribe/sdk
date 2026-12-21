@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { createCommerceClient } from '../dist/index.js'
+import { createCommerceClient, createMarketContractReader } from '../dist/index.js'
 
 const fixtures = JSON.parse(await readFile(
   new URL('../../../../test/conformance/commerce-merchant.json', import.meta.url),
@@ -54,4 +54,26 @@ test('Merchant transport confines credentials to approved operations and caps re
     client('/v1/confirm/complete', null, { code: 'fixture', state: 'fixture' }, confirmation),
     /response body is too large/,
   )
+})
+
+test('Market contract read sends no credentials and requires the supported revision', async () => {
+  for (const [status, payload, compatible] of [
+    [200, { revision: 1 }, true],
+    [200, { revision: 2 }, false],
+    [200, { revision: '1' }, false],
+    [404, { error: 'route_not_found' }, false],
+    [503, { error: 'contract_unavailable' }, false],
+  ]) {
+    const read = createMarketContractReader('https://merchant.example', {
+      fetchRequest: async (url, request) => {
+        assert.equal(url.href, 'https://merchant.example/v1/market/contract')
+        assert.equal(request.redirect, 'error')
+        assert.equal(request.method, undefined)
+        assert.equal(request.headers, undefined)
+        assert.equal(request.body, undefined)
+        return Response.json(payload, { status })
+      },
+    })
+    assert.equal(await read(), compatible)
+  }
 })

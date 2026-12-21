@@ -21,6 +21,10 @@ responses at 4 KiB, rejects redirects, and leaves retry decisions to the
 caller. JavaScript consumers must use amounts and cursors representable as
 safe integers.
 
+Use `createMarketContractReader(origin)` for a credential-free rollout check.
+The returned function resolves to `true` only when Merchant reports the
+revision this SDK implements. A transport or malformed JSON failure rejects.
+
 To submit an Offer revision for review, call `/v1/catalog/offer-proposals`
 with a seller-authorized session and the seller account in `payer`.
 An accepted proposal still requires Catalog approval before it is payable.

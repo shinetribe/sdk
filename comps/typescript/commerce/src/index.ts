@@ -117,11 +117,29 @@ async function readReply(stream: ReadableStream<Uint8Array> | null): Promise<unk
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, size)))
 }
 
-export function createCommerceClient(origin: string, { fetchRequest = fetch } = {}) {
+function commerceOrigin(origin: string) {
   const upstream = new URL(origin)
   if (upstream.protocol !== 'https:' || !upstream.hostname || upstream.href !== `${upstream.origin}/`) {
     throw new Error('Expected an HTTPS Commerce origin')
   }
+  return upstream
+}
+
+export const marketContractRevision = 1
+
+export function createMarketContractReader(origin: string, { fetchRequest = fetch } = {}) {
+  const endpoint = new URL('/v1/market/contract', commerceOrigin(origin))
+  return async () => {
+    const response = await fetchRequest(endpoint, { redirect: 'error', signal: AbortSignal.timeout(5000) })
+    if (response.status !== 200) return false
+    const body = await readReply(response.body)
+    return typeof body === 'object' && body !== null &&
+      'revision' in body && body.revision === marketContractRevision
+  }
+}
+
+export function createCommerceClient(origin: string, { fetchRequest = fetch } = {}) {
+  const upstream = commerceOrigin(origin)
   return async <Path extends keyof MerchantContracts>(
     path: Path,
     session: string | null,
