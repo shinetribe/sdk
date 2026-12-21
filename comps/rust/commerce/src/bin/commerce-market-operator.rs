@@ -1,9 +1,10 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 use shinetribe_commerce_sdk::{
-    AuthorityOperator, CatalogOperator, MarketItemAssignment, MarketItemScope, MarketOfferApproval,
-    MarketOfferScope, MarketSellerEnrollment, MarketSellerRegistration, MarketSellerScope,
-    OfferProposalScope, OfferProposalTerms, PendingOfferProposalQuery,
+    AuthorityOperator, CatalogOperator, Error as CommerceError, MarketItemAssignment,
+    MarketItemScope, MarketOfferApproval, MarketOfferScope, MarketSellerEnrollment,
+    MarketSellerRegistration, MarketSellerScope, OfferProposalScope, OfferProposalTerms,
+    PendingOfferProposalQuery,
 };
 use std::{error::Error, fs, process::ExitCode};
 
@@ -67,13 +68,28 @@ async fn authority(
             seller,
             approval,
         } => {
-            client
+            let result = client
                 .enroll_market_seller(&MarketSellerEnrollment {
                     store,
                     seller,
                     approval: &approval,
                 })
-                .await?;
+                .await;
+            if let Err(error) = result {
+                let uncertain = match &error {
+                    CommerceError::Transport(_) | CommerceError::InvalidResponse => true,
+                    CommerceError::Service { status, .. } => status.is_server_error(),
+                    _ => false,
+                };
+                if !uncertain
+                    || !matches!(
+                        client.market_seller_by_review(store, &approval).await,
+                        Ok(Some(enrolled)) if enrolled == seller
+                    )
+                {
+                    return Err(error.into());
+                }
+            }
         }
         AuthorityAction::Enrollment { store, seller } => {
             return Ok(serde_json::to_value(

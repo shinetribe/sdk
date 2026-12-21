@@ -108,6 +108,9 @@ readable across Catalog registration changes. When the account number needs
 to be recovered, `market_seller_by_review` reads it from the original review
 reference. Use the `by-review` operation in `commerce-market-operator` with
 `store` and `approval` to perform the same lookup.
+The operator's `enroll` command also performs one lookup on an uncertain
+response. It confirms enrollment only when the original store and review
+resolve to the submitted seller. It sends no second write.
 
 Use `CatalogOperator::offer_proposal` to review the immutable seller terms
 and recorded author before approving the exact revision. The author shows
