@@ -69,6 +69,9 @@ Home accepts a purchase through `accept_application_purchase_for_binding`
 with `payerBindingRevision` from the Billing session. The revision is
 optional in session replies for compatibility with older ingress. Home
 requires it for purchase review and payment.
+The subscription `*_for_binding` methods carry the same revision for general
+and Site enrollment, re-enrollment, and plan changes. The binding applies
+when Commerce records the new consent.
 
 ### Application fulfillment status
 

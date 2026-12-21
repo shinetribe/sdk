@@ -2,6 +2,14 @@ use serde::{Deserialize, Serialize};
 
 use super::{Client, Error, Scope};
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BoundConsent<T> {
+    #[serde(flatten)]
+    terms: T,
+    payer_binding_revision: u32,
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct SubscriptionSelection {
     #[serde(flatten)]
@@ -199,6 +207,24 @@ impl Client {
             .required()
     }
 
+    pub async fn enroll_subscription_for_binding(
+        &self,
+        session: &str,
+        terms: &SubscriptionEnrollment,
+        payer_binding_revision: u32,
+    ) -> Result<SubscriptionPeriod, Error> {
+        self.send(
+            "v1/subscription/enroll",
+            session,
+            &BoundConsent {
+                terms,
+                payer_binding_revision,
+            },
+        )
+        .await?
+        .required()
+    }
+
     pub async fn reenroll_subscription(
         &self,
         session: &str,
@@ -237,10 +263,56 @@ impl Client {
         .optional(Some("renewal_missing"))
     }
 
+    pub async fn reenroll_subscription_for_binding(
+        &self,
+        session: &str,
+        terms: &SubscriptionEnrollment,
+        expected_generation: u32,
+        payer_binding_revision: u32,
+    ) -> Result<SubscriptionPeriod, Error> {
+        self.send(
+            "v1/subscription/reenroll",
+            session,
+            &BoundConsent {
+                terms: Reenrollment {
+                    terms,
+                    expected_generation,
+                },
+                payer_binding_revision,
+            },
+        )
+        .await?
+        .required()
+    }
+
     pub async fn accept_subscription_plan_change(
         &self,
         session: &str,
         change: &SubscriptionPlanChange<'_>,
+    ) -> Result<u32, Error> {
+        self.submit_subscription_plan_change(session, change).await
+    }
+
+    pub async fn accept_subscription_plan_change_for_binding(
+        &self,
+        session: &str,
+        change: &SubscriptionPlanChange<'_>,
+        payer_binding_revision: u32,
+    ) -> Result<u32, Error> {
+        self.submit_subscription_plan_change(
+            session,
+            &BoundConsent {
+                terms: change,
+                payer_binding_revision,
+            },
+        )
+        .await
+    }
+
+    async fn submit_subscription_plan_change(
+        &self,
+        session: &str,
+        change: &impl Serialize,
     ) -> Result<u32, Error> {
         #[derive(Deserialize)]
         struct Accepted {
@@ -306,8 +378,35 @@ impl Client {
         session: &str,
         request: &ApplicationSubscription<'_>,
     ) -> Result<SubscriptionPeriod, Error> {
+        self.submit_application_subscription(session, request, request)
+            .await
+    }
+
+    pub async fn enroll_application_subscription_for_binding(
+        &self,
+        session: &str,
+        request: &ApplicationSubscription<'_>,
+        payer_binding_revision: u32,
+    ) -> Result<SubscriptionPeriod, Error> {
+        self.submit_application_subscription(
+            session,
+            request,
+            &BoundConsent {
+                terms: request,
+                payer_binding_revision,
+            },
+        )
+        .await
+    }
+
+    async fn submit_application_subscription(
+        &self,
+        session: &str,
+        request: &ApplicationSubscription<'_>,
+        body: &impl Serialize,
+    ) -> Result<SubscriptionPeriod, Error> {
         let period: SubscriptionPeriod = self
-            .send("v1/application-subscriptions/enroll", session, request)
+            .send("v1/application-subscriptions/enroll", session, body)
             .await?
             .required()?;
         if period.revision != request.selection.revision
