@@ -109,6 +109,8 @@ bearer session.
 | `/v1/authority/market/seller-account` | `store`, `seller`, `approval` | `accepted: true` |
 | `/v1/authority/market/seller-account/status` | `store`, `seller` | `approval` |
 | `/v1/authority/market/seller-account/by-review` | `store`, `approval` | `seller` |
+| `/v1/authority/billing/payer` | `subject`, `installation`, `store`, `attachmentRevision`, `payer`, `revision` | `accepted: true` |
+| `/v1/authority/billing/payer/status` | `subject`, `installation` | `revision`, `attachmentRevision`, `payer`, `currentAttachmentRevision`, `currentStore` |
 | `/v1/catalog/market-items/assign` | `store`, `item`, `seller` | `accepted: true` |
 | `/v1/catalog/offer-proposals/review` | `store`, `item`, `revision` | `terms`, `author`, `confirmationLimitSeconds` |
 | `/v1/catalog/offer-proposals/pending` | `store`, `seller`, `afterItem` | `proposals`, `nextAfterItem` |
@@ -116,6 +118,12 @@ bearer session.
 | `/v1/catalog/market-sellers/status` | `store`, `installation`, `seller` | `version`, `attachmentRevision`, `enabled`, `currentAttachmentRevision` |
 | `/v1/catalog/market-offer-approvals` | `store`, `installation`, `item`, `attachmentRevision`, `sellerVersion`, `seller`, `revision`, `unitPriceMinor`, `returnWindowSeconds`, `version` | `accepted: true` |
 | `/v1/catalog/market-offer-approvals/status` | `store`, `installation`, `item` | `version`, `attachmentRevision`, `sellerVersion`, `offerRevision`, `seller`, `unitPriceMinor`, `returnWindowSeconds`, `visible`, `currentAttachmentRevision` |
+
+The operator CLI's Authority `bind-payer` operation requires an explicit
+`payer` field. Use `null` with a higher revision to clear a binding. On an
+uncertain write the CLI compares the stored payer and revisions and the
+current store and attachment to the original request. `payer-binding` reads
+the current record and returns `null` when Authority reports it missing.
 
 For a new seller, submit the completed review's opaque approval reference to
 Authority to enroll the receiving account. Catalog can then assign an

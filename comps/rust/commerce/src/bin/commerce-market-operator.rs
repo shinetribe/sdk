@@ -1,11 +1,11 @@
 use serde::Deserialize;
 use serde_json::{Value, json};
 use shinetribe_commerce_sdk::{
-    AuthorityOperator, CatalogOperator, Error as CommerceError, MarketItemAssignment,
-    MarketItemAssignmentStatus, MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus,
-    MarketOfferScope, MarketSellerEnrollment, MarketSellerRegistration,
-    MarketSellerRegistrationStatus, MarketSellerScope, OfferProposalScope, OfferProposalTerms,
-    PendingOfferProposalQuery,
+    AuthorityOperator, BillingPayerBinding, BillingPayerBindingStatus, BillingPayerScope,
+    CatalogOperator, Error as CommerceError, MarketItemAssignment, MarketItemAssignmentStatus,
+    MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope,
+    MarketSellerEnrollment, MarketSellerRegistration, MarketSellerRegistrationStatus,
+    MarketSellerScope, OfferProposalScope, OfferProposalTerms, PendingOfferProposalQuery,
 };
 use std::{error::Error, fs, process::ExitCode};
 
@@ -20,6 +20,8 @@ const USAGE: &str =
     deny_unknown_fields
 )]
 enum AuthorityAction {
+    BindPayer(BillingPayerBinding),
+    PayerBinding(BillingPayerScope),
     Enroll {
         store: u32,
         seller: u32,
@@ -64,6 +66,29 @@ async fn authority(
     action: AuthorityAction,
 ) -> Result<Value, Box<dyn Error>> {
     match action {
+        AuthorityAction::BindPayer(request) => {
+            let scope = BillingPayerScope {
+                subject: request.subject,
+                installation: request.installation,
+            };
+            confirm_write(
+                client.bind_billing_payer(&request).await,
+                client.billing_payer_status(scope),
+                BillingPayerBindingStatus {
+                    revision: request.revision,
+                    attachment_revision: request.attachment_revision,
+                    payer: request.payer,
+                    current_attachment_revision: Some(request.attachment_revision),
+                    current_store: Some(request.store),
+                },
+            )
+            .await?;
+        }
+        AuthorityAction::PayerBinding(scope) => {
+            return Ok(serde_json::to_value(
+                client.billing_payer_status(scope).await?,
+            )?);
+        }
         AuthorityAction::Enroll {
             store,
             seller,
