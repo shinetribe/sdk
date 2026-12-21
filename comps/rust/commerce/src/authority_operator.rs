@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 
 const MARKET_SELLER_ACCOUNT: &str = "v1/authority/market/seller-account";
 const MARKET_SELLER_ACCOUNT_STATUS: &str = "v1/authority/market/seller-account/status";
+const MARKET_SELLER_BY_REVIEW: &str = "v1/authority/market/seller-account/by-review";
 const APPLICATION_FULFILLMENT_STATUS: &str =
     "v1/authority/application-purchases/fulfillment/status";
 
@@ -81,6 +82,29 @@ impl AuthorityOperator {
             )
             .await?
             .optional(Some("seller_enrollment_not_found"))
+    }
+
+    /// Find the receiving account already enrolled under a completed review.
+    pub async fn market_seller_by_review(
+        &self,
+        store: u32,
+        approval: &str,
+    ) -> Result<Option<u32>, Error> {
+        #[derive(Serialize)]
+        struct ReviewScope<'a> {
+            store: u32,
+            approval: &'a str,
+        }
+        #[derive(Deserialize)]
+        struct SellerAccount {
+            seller: u32,
+        }
+        let account: Option<SellerAccount> = self
+            .0
+            .post(MARKET_SELLER_BY_REVIEW, &ReviewScope { store, approval })
+            .await?
+            .optional(Some("seller_enrollment_not_found"))?;
+        Ok(account.map(|account| account.seller))
     }
 
     /// Read the recorded outcome and original application attachment for a purchase.

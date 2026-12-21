@@ -66,6 +66,7 @@ bearer session.
 | --- | --- | --- |
 | `/v1/authority/market/seller-account` | `store`, `seller`, `approval` | `accepted: true` |
 | `/v1/authority/market/seller-account/status` | `store`, `seller` | `approval` |
+| `/v1/authority/market/seller-account/by-review` | `store`, `approval` | `seller` |
 | `/v1/catalog/market-items/assign` | `store`, `item`, `seller` | `accepted: true` |
 | `/v1/catalog/offer-proposals/review` | `store`, `item`, `revision` | `terms`, `author`, `confirmationLimitSeconds` |
 | `/v1/catalog/offer-proposals/pending` | `store`, `seller`, `afterItem` | `proposals`, `nextAfterItem` |
@@ -83,7 +84,10 @@ owners.
 
 Read enrollment after an uncertain reply. `market_seller_enrollment` returns
 `None` for `seller_enrollment_not_found`. A committed `approval` remains
-readable across Catalog registration changes.
+readable across Catalog registration changes. When the account number needs
+to be recovered, `market_seller_by_review` reads it from the original review
+reference. Use the `by-review` operation in `commerce-market-operator` with
+`store` and `approval` to perform the same lookup.
 
 Use `CatalogOperator::offer_proposal` to review the immutable seller terms
 and recorded author before approving the exact revision. The author shows

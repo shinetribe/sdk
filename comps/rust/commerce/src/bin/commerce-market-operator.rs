@@ -27,6 +27,10 @@ enum AuthorityAction {
         store: u32,
         seller: u32,
     },
+    ByReview {
+        store: u32,
+        approval: String,
+    },
 }
 
 #[derive(Deserialize)]
@@ -75,6 +79,12 @@ async fn authority(
             return Ok(serde_json::to_value(
                 client.market_seller_enrollment(store, seller).await?,
             )?);
+        }
+        AuthorityAction::ByReview { store, approval } => {
+            return Ok(client
+                .market_seller_by_review(store, &approval)
+                .await?
+                .map_or(Value::Null, |seller| json!({ "seller": seller })));
         }
     }
     Ok(json!({ "accepted": true }))
