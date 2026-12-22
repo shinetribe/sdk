@@ -62,6 +62,17 @@ pub struct InferenceInvoice {
     pub excess_output: u64,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct InferenceReceipt {
+    #[serde(flatten)]
+    scope: Scope,
+    reference: String,
+    provider_event: String,
+    #[serde(flatten)]
+    invoice: InferenceInvoice,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "kebab-case")]
 pub enum InferencePhase {
@@ -150,6 +161,25 @@ impl Client {
         self.send("v1/inference/finish", session, usage)
             .await?
             .required()
+    }
+
+    /// Finish or replay settlement and require a receipt for this attempt and provider event.
+    pub async fn finish_inference_with_receipt(
+        &self,
+        session: &str,
+        usage: &InferenceFinish<'_>,
+    ) -> Result<InferenceInvoice, Error> {
+        let receipt: InferenceReceipt = self
+            .send("v1/inference/finish-with-receipt", session, usage)
+            .await?
+            .required()?;
+        if receipt.scope != usage.reservation.scope
+            || receipt.reference != usage.reservation.reference
+            || receipt.provider_event != usage.provider_event
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(receipt.invoice)
     }
 
     pub async fn cancel_unclaimed_inference(

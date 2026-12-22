@@ -27,6 +27,15 @@ no observation returns `UsagePreviewUnbound`. A conflicting observation
 returns `InvalidResponse`. Existing preview amounts and the
 per-observation, non-debit contract are unchanged.
 
+## Inference settlement
+
+Use `Client::finish_inference_with_receipt` to submit or replay terminal usage.
+It requires a successful `/v1/inference/finish-with-receipt` response that
+matches the original store, payer, attempt reference, and provider event.
+Compare the returned invoice with the saved usage and admission before
+clearing the outcome. The separate `finish_inference` method serves callers
+using the original invoice-only route.
+
 ## Farm Goods Market
 
 Market contract revision 2 accepts `attachmentRevision` on listings and
