@@ -116,6 +116,11 @@ returned period or renewal version. An omitted or mismatched request
 returns `InvalidResponse`. Review the same subscription or replay the exact
 request after an uncertain result.
 
+`application_subscription_access_with_identity` checks the scope before
+returning the paid-access status. An explicit `result: null` reports absence
+for that scope. An omitted result, mismatched request, or unavailable route
+leaves access unconfirmed.
+
 ### Application fulfillment status
 
 Use `Client::finish_application_purchase_with_receipt` to submit or replay

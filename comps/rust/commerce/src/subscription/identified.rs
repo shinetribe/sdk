@@ -5,13 +5,15 @@ use super::{
     AcceptedPlanChange, ApplicationGeneration, ApplicationGenerationChange, ApplicationLookup,
     ApplicationPlanChange, ApplicationPlanChangeQuote, ApplicationPlanSelection,
     ApplicationReenrollment, ApplicationReenrollmentQuote, ApplicationSubscription,
-    ApplicationSubscriptionReview, BoundConsent, Cancellation, Client, Error, Scope,
-    SubscriptionPeriod,
+    ApplicationSubscriptionAccess, ApplicationSubscriptionReview, BoundConsent, Cancellation,
+    Client, Error, Scope, SubscriptionPeriod,
 };
 
 #[derive(Deserialize)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
 struct IdentifiedReply<T> {
     request: Value,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
     result: T,
 }
 
@@ -38,6 +40,24 @@ impl Client {
     ) -> Result<ApplicationSubscriptionReview, Error> {
         self.identified_application_subscription(
             "v1/application-subscriptions/review-with-identity",
+            session,
+            &ApplicationLookup {
+                scope,
+                resource_ref,
+            },
+        )
+        .await
+    }
+
+    /// Read access for the exact scope and Site, including an identified absent subscription.
+    pub async fn application_subscription_access_with_identity(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+    ) -> Result<Option<ApplicationSubscriptionAccess>, Error> {
+        self.identified_application_subscription(
+            "v1/application-subscriptions/access-with-identity",
             session,
             &ApplicationLookup {
                 scope,
