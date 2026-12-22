@@ -15,6 +15,16 @@ test('Market operations use the shared Commerce Merchant wire contract', async (
     ['/v1/market/listings', fixtures.market.listings],
     ['/v1/market/checkout', fixtures.market.checkout],
     ['/v1/market/receipt', fixtures.market.missingReceipt],
+    ['/v1/market/checkout-with-identity', {
+      ...fixtures.market.checkout,
+      response: {
+        ...fixtures.market.checkout.response,
+        store: fixtures.market.checkout.request.store,
+        payer: fixtures.market.checkout.request.payer,
+        reference: fixtures.market.checkout.request.reference,
+      },
+    }],
+    ['/v1/market/receipt-with-identity', fixtures.market.missingReceipt],
     ['/v1/market/orders', fixtures.market.orders],
     ['/v1/catalog/offer-proposals', fixtures.sellerOfferProposal],
     ['/v1/catalog/offer-proposals/status', fixtures.sellerOfferProposalStatus],
@@ -60,7 +70,8 @@ test('Merchant transport confines credentials to approved operations and caps re
 
 test('Market contract read sends no credentials and requires the supported revision', async () => {
   for (const [status, payload, compatible] of [
-    [200, { revision: 3, attachmentScopedReads: true, payerBindingFence: true }, true],
+    [200, { revision: 3, attachmentScopedReads: true, payerBindingFence: true, identifiedReceipts: true }, true],
+    [200, { revision: 3, attachmentScopedReads: true, payerBindingFence: true }, false],
     [200, { revision: 3, attachmentScopedReads: true }, false],
     [200, { revision: 2, attachmentScopedReads: true }, false],
     [200, { revision: '1' }, false],

@@ -42,6 +42,10 @@ export interface MarketReceipt {
   amountMinor: number
 }
 
+export interface IdentifiedMarketReceipt extends MarketReceipt, Scope {
+  reference: string
+}
+
 export interface MarketOrder {
   reference: string
   paidAt: number
@@ -73,6 +77,8 @@ interface MerchantContracts {
   '/v1/market/listings': [Scope & { afterItem: number; attachmentRevision?: number }, { listings: MarketListing[]; nextAfterItem: number | null }]
   '/v1/market/checkout': [MarketCheckout, MarketReceipt]
   '/v1/market/receipt': [Scope & { attachmentRevision: number; reference: string }, MarketReceipt]
+  '/v1/market/checkout-with-identity': [MarketCheckout, IdentifiedMarketReceipt]
+  '/v1/market/receipt-with-identity': [Scope & { attachmentRevision: number; reference: string }, IdentifiedMarketReceipt]
   '/v1/market/checkout/retire': [Scope & { attachmentRevision: number; reference: string }, { retired: true }]
   '/v1/market/orders': [Scope & { before: number; attachmentRevision?: number }, { orders: MarketOrder[]; nextBefore: number | null }]
   '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
@@ -88,6 +94,8 @@ const merchantRoutes = {
   '/v1/market/listings': true,
   '/v1/market/checkout': true,
   '/v1/market/receipt': true,
+  '/v1/market/checkout-with-identity': true,
+  '/v1/market/receipt-with-identity': true,
   '/v1/market/checkout/retire': true,
   '/v1/market/orders': true,
   '/v1/catalog/offer-proposals': true,
@@ -147,7 +155,8 @@ export function createMarketContractReader(origin: string, { fetchRequest = fetc
     return typeof body === 'object' && body !== null &&
       'revision' in body && body.revision === marketContractRevision &&
       'attachmentScopedReads' in body && body.attachmentScopedReads === true &&
-      'payerBindingFence' in body && body.payerBindingFence === true
+      'payerBindingFence' in body && body.payerBindingFence === true &&
+      'identifiedReceipts' in body && body.identifiedReceipts === true
   }
 }
 
