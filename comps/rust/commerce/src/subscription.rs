@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Client, Error, Scope};
 
+mod identified;
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct BoundConsent<T> {
@@ -61,6 +63,16 @@ pub struct SubscriptionPeriod {
     pub end: u64,
     pub revision: u32,
     pub amount_minor: u64,
+}
+
+impl SubscriptionPeriod {
+    fn check_terms(self, revision: u32, amount_minor: u64) -> Result<Self, Error> {
+        if self.revision != revision || self.amount_minor != amount_minor || self.start >= self.end
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -163,6 +175,29 @@ pub struct ApplicationReenrollmentQuote {
 #[derive(Deserialize)]
 struct AcceptedPlanChange {
     version: u32,
+}
+
+impl AcceptedPlanChange {
+    fn check_version(self, expected: u32) -> Result<u32, Error> {
+        if self.version.checked_sub(1) != Some(expected) {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(self.version)
+    }
+}
+
+#[derive(Serialize)]
+struct ApplicationGeneration<'a> {
+    #[serde(flatten)]
+    resource: ApplicationLookup<'a>,
+    generation: u32,
+}
+
+#[derive(Serialize)]
+struct ApplicationGenerationChange<'a> {
+    #[serde(flatten)]
+    change: &'a ApplicationPlanChange<'a>,
+    generation: u32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -501,13 +536,7 @@ impl Client {
             .send("v1/application-subscriptions/enroll", session, body)
             .await?
             .required()?;
-        if period.revision != request.selection.revision
-            || period.amount_minor != request.amount_minor
-            || period.start >= period.end
-        {
-            return Err(Error::InvalidResponse);
-        }
-        Ok(period)
+        period.check_terms(request.selection.revision, request.amount_minor)
     }
 
     pub async fn application_subscription_access(
@@ -554,16 +583,10 @@ impl Client {
         resource_ref: &str,
         generation: u32,
     ) -> Result<u64, Error> {
-        #[derive(Serialize)]
-        struct Lookup<'a> {
-            #[serde(flatten)]
-            resource: ApplicationLookup<'a>,
-            generation: u32,
-        }
         self.send(
             "v1/application-subscriptions/cancel",
             session,
-            &Lookup {
+            &ApplicationGeneration {
                 resource: ApplicationLookup {
                     scope,
                     resource_ref,
@@ -612,15 +635,9 @@ impl Client {
         generation: u32,
         payer_binding_revision: u32,
     ) -> Result<u32, Error> {
-        #[derive(Serialize)]
-        struct GenerationChange<'a> {
-            #[serde(flatten)]
-            change: &'a ApplicationPlanChange<'a>,
-            generation: u32,
-        }
         self.submit_application_plan_change(
             session,
-            GenerationChange { change, generation },
+            ApplicationGenerationChange { change, generation },
             payer_binding_revision,
             change.expected_version,
         )
@@ -645,10 +662,7 @@ impl Client {
             )
             .await?
             .required::<AcceptedPlanChange>()?;
-        if accepted.version.checked_sub(1) != Some(expected_version) {
-            return Err(Error::InvalidResponse);
-        }
-        Ok(accepted.version)
+        accepted.check_version(expected_version)
     }
 
     pub async fn quote_application_reenrollment(
@@ -682,13 +696,7 @@ impl Client {
             )
             .await?
             .required()?;
-        if period.revision != request.selection.revision
-            || period.amount_minor != request.amount_minor
-            || period.start >= period.end
-        {
-            return Err(Error::InvalidResponse);
-        }
-        Ok(period)
+        period.check_terms(request.selection.revision, request.amount_minor)
     }
 
     pub async fn next_application_renewal_event(

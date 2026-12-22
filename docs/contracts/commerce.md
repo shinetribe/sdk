@@ -105,6 +105,17 @@ The subscription `*_for_binding` methods carry the same revision for general
 and Site enrollment, re-enrollment, and plan changes. The binding applies
 when Commerce records the new consent.
 
+### Application subscription review and receipts
+
+The Rust SDK's `*_with_identity` review and quote methods and
+`*_with_receipt` consent and cancellation methods use the corresponding
+routes under `/v1/application-subscriptions`. A success reply carries the
+original validated `request` and the operation's `result`. The SDK compares
+the entire request before using the result. For consent it also checks the
+returned period or renewal version. An omitted or mismatched request
+returns `InvalidResponse`. Review the same subscription or replay the exact
+request after an uncertain result.
+
 ### Application fulfillment status
 
 Use `Client::finish_application_purchase_with_receipt` to submit or replay
