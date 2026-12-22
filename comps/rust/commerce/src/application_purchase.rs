@@ -40,6 +40,37 @@ pub struct ApplicationPurchaseReview {
     pub fulfilled: bool,
 }
 
+#[derive(Deserialize)]
+struct PurchaseIdentity {
+    #[serde(flatten)]
+    scope: Scope,
+    reference: String,
+}
+
+impl PurchaseIdentity {
+    fn matches(&self, scope: Scope, reference: &str) -> bool {
+        self.scope == scope && self.reference == reference
+    }
+}
+
+#[derive(Deserialize)]
+struct IdentifiedPurchaseReview {
+    #[serde(flatten)]
+    identity: PurchaseIdentity,
+    #[serde(flatten)]
+    review: ApplicationPurchaseReview,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AcceptanceReceipt {
+    #[serde(flatten)]
+    identity: PurchaseIdentity,
+    #[serde(flatten)]
+    terms: ApplicationPurchaseTerms,
+    payer_binding_revision: u32,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationPurchaseOutcome {
@@ -98,6 +129,32 @@ impl Client {
         .required()
     }
 
+    /// Review the exact purchase, distinguishing a missing purchase from an unavailable route.
+    pub async fn review_application_purchase_with_identity(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+    ) -> Result<Option<ApplicationPurchaseReview>, Error> {
+        let response: Option<IdentifiedPurchaseReview> = self
+            .send(
+                "v1/application-purchases/review-with-identity",
+                session,
+                &ReceiptLookup { scope, reference },
+            )
+            .await?
+            .optional(Some("purchase_missing"))?;
+        response
+            .map(|response| {
+                if response.identity.matches(scope, reference) {
+                    Ok(response.review)
+                } else {
+                    Err(Error::InvalidResponse)
+                }
+            })
+            .transpose()
+    }
+
     pub async fn accept_application_purchase(
         &self,
         session: &str,
@@ -116,6 +173,35 @@ impl Client {
     ) -> Result<Receipt, Error> {
         self.submit_application_purchase(session, purchase, Some(payer_binding_revision))
             .await
+    }
+
+    /// Accept only under the reviewed binding and confirm the exact purchase and terms.
+    pub async fn accept_application_purchase_with_receipt(
+        &self,
+        session: &str,
+        purchase: &ApplicationPurchase<'_>,
+        payer_binding_revision: u32,
+    ) -> Result<Receipt, Error> {
+        let receipt: AcceptanceReceipt = self
+            .send(
+                "v1/application-purchases/accept-with-receipt",
+                session,
+                &PurchaseAcceptance {
+                    purchase,
+                    payer_binding_revision: Some(payer_binding_revision),
+                },
+            )
+            .await?
+            .required()?;
+        if !receipt.identity.matches(purchase.scope, purchase.reference)
+            || &receipt.terms != purchase.terms
+            || receipt.payer_binding_revision != payer_binding_revision
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(Receipt {
+            amount_minor: receipt.terms.amount_minor,
+        })
     }
 
     async fn submit_application_purchase(
