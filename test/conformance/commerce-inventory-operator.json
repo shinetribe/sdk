@@ -1,0 +1,23 @@
+{
+  "openingStock": {
+    "path": "/v1/inventory/opening-stock",
+    "request": {"item": 5, "quantity": 2},
+    "status": 200,
+    "response": {"accepted": true}
+  },
+  "exactReplay": {
+    "request": {"item": 5, "quantity": 2},
+    "status": 200,
+    "response": {"accepted": true}
+  },
+  "conflictingOpening": {
+    "request": {"item": 5, "quantity": 3},
+    "status": 409,
+    "response": {"error": "stock_rejected"}
+  },
+  "unavailable": {
+    "request": {"item": 5, "quantity": 2},
+    "status": 503,
+    "response": {"error": "outcome_unavailable"}
+  }
+}

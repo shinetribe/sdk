@@ -34,9 +34,11 @@ returns the accepted lines and seller allocations. Keep the original
 
 Use `AuthorityOperator::enroll_market_seller` after the seller's external
 review. Use `CatalogOperator` to assign a new item, register the account
-with the installation, and approve the exact seller proposal. Configure each
-client with its listener's private server CA and pinned client identity in PEM
-format. Keep both credentials outside the Market server. After an uncertain
+with the installation, and approve the exact seller proposal. Use
+`InventoryOperator::provision_opening_stock` to provision that item's
+opening quantity before approval. Configure each client with its listener's
+private server CA and pinned client identity in PEM format. Keep the operator
+credentials outside the Market server. After an uncertain
 result, replay the exact enrollment or assignment. Read back the committed
 registration or approval before deciding whether to replay either of those writes.
 
@@ -58,6 +60,8 @@ and `payer-binding`. The `catalog` role
 handles `assign`, `assignment`, `pending-proposals`, `proposal`,
 `proposal-status`, `decline`, `register`, `registration`, `approve`, and
 `approval`.
+The `inventory` role handles `open-stock` with `item` and `quantity`. The
+command retries the exact opening terms once if Inventory's reply is uncertain.
 
 Writes return `{"accepted":true}` on success. Reads return the scoped
 record or `null` for a confirmed absence. After an uncertain write the

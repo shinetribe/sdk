@@ -99,8 +99,9 @@ when the lookup fails.
 ### Private Market operators
 
 Commerce Core owns the private operator wire contracts. The Rust
-`AuthorityOperator` and `CatalogOperator` each connect to their configured
-HTTPS listener using a private server CA and a client certificate and key.
+`AuthorityOperator`, `CatalogOperator`, and `InventoryOperator` each connect
+to their configured HTTPS listener using a private server CA and a client
+certificate and key.
 Each listener pins its own permitted certificate. Operators use no Merchant
 bearer session.
 
@@ -114,6 +115,7 @@ bearer session.
 | `/v1/catalog/market-items/assign` | `store`, `item`, `seller` | `accepted: true` |
 | `/v1/catalog/offer-proposals/review` | `store`, `item`, `revision` | `terms`, `author`, `confirmationLimitSeconds` |
 | `/v1/catalog/offer-proposals/pending` | `store`, `seller`, `afterItem` | `proposals`, `nextAfterItem` |
+| `/v1/inventory/opening-stock` | `item`, `quantity` | `accepted: true` |
 | `/v1/catalog/market-sellers` | `store`, `installation`, `seller`, `attachmentRevision`, `version`, `enabled` | `accepted: true` |
 | `/v1/catalog/market-sellers/status` | `store`, `installation`, `seller` | `version`, `attachmentRevision`, `enabled`, `currentAttachmentRevision` |
 | `/v1/catalog/market-offer-approvals` | `store`, `installation`, `item`, `attachmentRevision`, `sellerVersion`, `seller`, `revision`, `unitPriceMinor`, `returnWindowSeconds`, `version` | `accepted: true` |
@@ -131,6 +133,15 @@ unpublished item to the seller. Both operations support replay of the exact
 request after an uncertain result. Conflicting enrollments and assignments
 are rejected. The onboarding review and payout eligibility have separate
 owners.
+
+After Catalog assigns an unpublished item, provision its reviewed opening
+quantity through Inventory before approving the first Market Offer. The
+listener is configured for one Commerce book. Both `item` and `quantity`
+are integers from 1 through 255. Inventory accepts an exact replay without
+receiving another unit and rejects different opening terms with `409`.
+The `inventory open-stock` command repeats the same write once after an
+uncertain result and requires Inventory to confirm acceptance. The Rust
+client submits once so application callers control their own recovery.
 
 Read enrollment after an uncertain reply. `market_seller_enrollment` returns
 `None` for `seller_enrollment_not_found`. A committed `approval` remains
@@ -168,3 +179,5 @@ at 4 KiB and leaves write retries to the caller.
 The [operator fixtures](../../test/conformance/commerce-catalog-operator.json)
 cover enrollment, item assignment, registration, Offer approval, and
 readback after detachment or reattachment.
+The [Inventory fixtures](../../test/conformance/commerce-inventory-operator.json)
+cover opening stock, exact replay, and conflicting quantities.

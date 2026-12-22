@@ -1,4 +1,4 @@
-//! Authenticated Commerce Merchant, Authority, and Catalog clients.
+//! Authenticated Commerce Merchant, Authority, Catalog, and Inventory clients.
 
 use reqwest::{StatusCode, Url, redirect::Policy};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -9,6 +9,7 @@ mod authority_operator;
 mod catalog_operator;
 mod database_usage;
 mod inference;
+mod inventory_operator;
 mod market;
 mod private_operator;
 mod subscription;
@@ -33,6 +34,7 @@ pub use inference::{
     InferenceAdmission, InferenceEnvelope, InferenceFinish, InferenceHold, InferenceInvoice,
     InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,
 };
+pub use inventory_operator::{InventoryOperator, OpeningStock};
 pub use market::{
     MarketCheckout, MarketCheckoutLine, MarketListing, MarketListings, MarketOrder, MarketOrders,
     MarketReceipt, MarketReceiptLine, MarketSession,

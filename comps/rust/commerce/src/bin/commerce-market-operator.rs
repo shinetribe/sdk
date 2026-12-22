@@ -2,16 +2,15 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use shinetribe_commerce_sdk::{
     AuthorityOperator, BillingPayerBinding, BillingPayerBindingStatus, BillingPayerScope,
-    CatalogOperator, Error as CommerceError, MarketItemAssignment, MarketItemAssignmentStatus,
-    MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus, MarketOfferScope,
-    MarketSellerEnrollment, MarketSellerRegistration, MarketSellerRegistrationStatus,
-    MarketSellerScope, OfferProposalScope, OfferProposalState, OfferProposalTerms,
-    PendingOfferProposalQuery,
+    CatalogOperator, Error as CommerceError, InventoryOperator, MarketItemAssignment,
+    MarketItemAssignmentStatus, MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus,
+    MarketOfferScope, MarketSellerEnrollment, MarketSellerRegistration,
+    MarketSellerRegistrationStatus, MarketSellerScope, OfferProposalScope, OfferProposalState,
+    OfferProposalTerms, OpeningStock, PendingOfferProposalQuery,
 };
 use std::{error::Error, fs, process::ExitCode};
 
-const USAGE: &str =
-    "usage: commerce-market-operator authority|catalog ORIGIN CA.pem IDENTITY.pem REQUEST.json";
+const USAGE: &str = "usage: commerce-market-operator authority|catalog|inventory ORIGIN CA.pem IDENTITY.pem REQUEST.json";
 
 #[derive(Deserialize)]
 #[serde(
@@ -60,6 +59,17 @@ enum CatalogAction {
     Registration(MarketSellerScope),
     Approve(MarketOfferApproval),
     Approval(MarketOfferScope),
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "operation",
+    content = "request",
+    rename_all = "kebab-case",
+    deny_unknown_fields
+)]
+enum InventoryAction {
+    OpenStock(OpeningStock),
 }
 
 async fn authority(
@@ -132,15 +142,33 @@ async fn confirm_write<T: PartialEq>(
     let Err(error) = result else {
         return Ok(());
     };
-    let uncertain = match &error {
-        CommerceError::Transport(_) | CommerceError::InvalidResponse => true,
-        CommerceError::Service { status, .. } => status.is_server_error(),
-        _ => false,
-    };
-    if uncertain && matches!(readback.await, Ok(Some(committed)) if committed == expected) {
+    if uncertain_write(&error)
+        && matches!(readback.await, Ok(Some(committed)) if committed == expected)
+    {
         return Ok(());
     }
     Err(error)
+}
+
+fn uncertain_write(error: &CommerceError) -> bool {
+    match error {
+        CommerceError::Transport(_) | CommerceError::InvalidResponse => true,
+        CommerceError::Service { status, .. } => status.is_server_error(),
+        _ => false,
+    }
+}
+
+async fn inventory(
+    client: InventoryOperator,
+    action: InventoryAction,
+) -> Result<Value, CommerceError> {
+    let InventoryAction::OpenStock(stock) = action;
+    if let Err(error) = client.provision_opening_stock(stock).await {
+        if !uncertain_write(&error) || client.provision_opening_stock(stock).await.is_err() {
+            return Err(error);
+        }
+    }
+    Ok(json!({ "accepted": true }))
 }
 
 async fn catalog(client: CatalogOperator, action: CatalogAction) -> Result<Value, Box<dyn Error>> {
@@ -258,6 +286,11 @@ async fn run(args: &[String]) -> Result<Value, Box<dyn Error>> {
             let action = serde_json::from_slice(&fs::read(request)?)?;
             let client = CatalogOperator::new(origin, &fs::read(ca)?, &fs::read(identity)?)?;
             catalog(client, action).await
+        }
+        "inventory" => {
+            let action = serde_json::from_slice(&fs::read(request)?)?;
+            let client = InventoryOperator::new(origin, &fs::read(ca)?, &fs::read(identity)?)?;
+            Ok(inventory(client, action).await?)
         }
         _ => Err(USAGE.into()),
     }
