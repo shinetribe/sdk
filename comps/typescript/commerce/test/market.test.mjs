@@ -38,6 +38,14 @@ test('Market operations use the shared Commerce Merchant wire contract', async (
     ['/v1/market/orders', fixtures.market.orders],
     ['/v1/catalog/offer-proposals', fixtures.sellerOfferProposal],
     ['/v1/catalog/offer-proposals/status', fixtures.sellerOfferProposalStatus],
+    ['/v1/catalog/offer-proposals/with-receipt', {
+      ...fixtures.sellerOfferProposal,
+      response: { ...fixtures.sellerOfferProposal.request, accepted: true },
+    }],
+    ['/v1/catalog/offer-proposals/status-with-identity', {
+      ...fixtures.sellerOfferProposalStatus,
+      response: { ...fixtures.sellerOfferProposalStatus.request, state: 'declined' },
+    }],
     ['/v1/catalog/seller-items', fixtures.sellerItems],
     ['/v1/catalog/seller-accounts', fixtures.sellerAccounts],
   ]) {
@@ -103,6 +111,20 @@ test('Market contract read sends no credentials and requires the supported revis
       },
     })
     assert.equal(await read(), compatible)
+  }
+})
+
+test('Storefronts that require identified Offer proposals reject older ingress', async () => {
+  const contract = {
+    revision: 3, attachmentScopedReads: true, payerBindingFence: true,
+    identifiedReceipts: true, identifiedCheckoutRetirement: true,
+  }
+  for (const supported of [true, false, undefined]) {
+    const read = createMarketContractReader('https://merchant.example', {
+      requireIdentifiedOfferProposals: true,
+      fetchRequest: async () => Response.json({ ...contract, identifiedOfferProposals: supported }),
+    })
+    assert.equal(await read(), supported === true)
   }
 })
 

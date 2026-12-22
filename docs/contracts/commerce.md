@@ -72,6 +72,13 @@ Commerce's explicit `receipt_missing` response. Denials and failures remain
 service errors. The [Market fixtures](../../test/conformance/commerce-merchant.json)
 cover accepted terms, cursor paging, and receipt lookup.
 
+`/v1/catalog/offer-proposals/with-receipt` returns the accepted scope and terms
+with `accepted: true`. `/v1/catalog/offer-proposals/status-with-identity`
+returns the requested scope, item, and revision with the state. Both use
+`payer` as the seller account. The TypeScript transport supports both routes.
+Storefronts can require the `identifiedOfferProposals` contract capability
+with `createMarketContractReader`'s `requireIdentifiedOfferProposals` option.
+
 ### Application purchase acceptance
 
 `Client::check_home_consent_contract` reads `/v1/billing/consent-contract`

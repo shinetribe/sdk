@@ -63,6 +63,7 @@ export interface SellerOfferProposal extends Scope {
 }
 
 export type OfferProposalState = 'pending' | 'approved' | 'declined' | 'superseded'
+type OfferProposalIdentity = Pick<SellerOfferProposal, 'store' | 'payer' | 'item' | 'revision'>
 
 export interface SellerItem {
   item: number
@@ -85,7 +86,11 @@ interface MerchantContracts {
   ]
   '/v1/market/orders': [Scope & { before: number; attachmentRevision?: number }, { orders: MarketOrder[]; nextBefore: number | null }]
   '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
-  '/v1/catalog/offer-proposals/status': [Scope & { item: number; revision: number }, { state: OfferProposalState }]
+  '/v1/catalog/offer-proposals/with-receipt': [SellerOfferProposal, SellerOfferProposal & { accepted: true }]
+  '/v1/catalog/offer-proposals/status': [OfferProposalIdentity, { state: OfferProposalState }]
+  '/v1/catalog/offer-proposals/status-with-identity': [
+    OfferProposalIdentity, OfferProposalIdentity & { state: OfferProposalState },
+  ]
   '/v1/catalog/seller-items': [Scope & { afterItem: number }, { items: SellerItem[]; nextAfterItem: number | null }]
   '/v1/catalog/seller-accounts': [{ store: number; afterSeller: number }, { accounts: number[]; nextAfterSeller: number | null }]
 }
@@ -103,7 +108,9 @@ const merchantRoutes = {
   '/v1/market/checkout/retire-with-identity': true,
   '/v1/market/orders': true,
   '/v1/catalog/offer-proposals': true,
+  '/v1/catalog/offer-proposals/with-receipt': true,
   '/v1/catalog/offer-proposals/status': true,
+  '/v1/catalog/offer-proposals/status-with-identity': true,
   '/v1/catalog/seller-items': true,
   '/v1/catalog/seller-accounts': true,
 } satisfies Record<keyof MerchantContracts, true>
@@ -150,7 +157,7 @@ function commerceOrigin(origin: string) {
 
 export const marketContractRevision = 3
 
-export function createMarketContractReader(origin: string, { fetchRequest = fetch } = {}) {
+export function createMarketContractReader(origin: string, { fetchRequest = fetch, requireIdentifiedOfferProposals = false } = {}) {
   const endpoint = new URL('/v1/market/contract', commerceOrigin(origin))
   return async () => {
     const response = await fetchRequest(endpoint, { redirect: 'error', signal: AbortSignal.timeout(5000) })
@@ -161,7 +168,8 @@ export function createMarketContractReader(origin: string, { fetchRequest = fetc
       'attachmentScopedReads' in body && body.attachmentScopedReads === true &&
       'payerBindingFence' in body && body.payerBindingFence === true &&
       'identifiedReceipts' in body && body.identifiedReceipts === true &&
-      'identifiedCheckoutRetirement' in body && body.identifiedCheckoutRetirement === true
+      'identifiedCheckoutRetirement' in body && body.identifiedCheckoutRetirement === true &&
+      (!requireIdentifiedOfferProposals || ('identifiedOfferProposals' in body && body.identifiedOfferProposals === true))
   }
 }
 
