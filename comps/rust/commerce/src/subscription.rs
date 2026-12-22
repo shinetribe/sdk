@@ -210,6 +210,53 @@ struct ApplicationLookup<'a> {
     resource_ref: &'a str,
 }
 
+#[derive(Serialize)]
+struct RenewalLookup<'a> {
+    #[serde(flatten)]
+    application: ApplicationLookup<'a>,
+    sequence: u64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RenewalAcknowledgment<'a> {
+    #[serde(flatten)]
+    event: RenewalLookup<'a>,
+    receipt_ref: &'a str,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RenewalResource {
+    #[serde(flatten)]
+    scope: Scope,
+    resource_ref: String,
+}
+
+impl RenewalResource {
+    fn matches(&self, scope: Scope, resource_ref: &str) -> bool {
+        self.scope == scope && self.resource_ref == resource_ref
+    }
+}
+
+#[derive(Deserialize)]
+struct ScopedRenewalEvent {
+    #[serde(flatten)]
+    resource: RenewalResource,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    event: Option<ApplicationRenewalEvent>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ScopedRenewalReceipt {
+    #[serde(flatten)]
+    resource: RenewalResource,
+    sequence: u64,
+    #[serde(deserialize_with = "Deserialize::deserialize")]
+    receipt_ref: Option<String>,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Cancellation {
@@ -670,23 +717,17 @@ impl Client {
         sequence: u64,
         receipt_ref: &str,
     ) -> Result<(), Error> {
-        #[derive(Serialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Acknowledgment<'a> {
-            #[serde(flatten)]
-            application: ApplicationLookup<'a>,
-            sequence: u64,
-            receipt_ref: &'a str,
-        }
         self.send(
             "v1/application-subscriptions/renewal-events/ack",
             session,
-            &Acknowledgment {
-                application: ApplicationLookup {
-                    scope,
-                    resource_ref,
+            &RenewalAcknowledgment {
+                event: RenewalLookup {
+                    application: ApplicationLookup {
+                        scope,
+                        resource_ref,
+                    },
+                    sequence,
                 },
-                sequence,
                 receipt_ref,
             },
         )
@@ -702,13 +743,6 @@ impl Client {
         resource_ref: &str,
         sequence: u64,
     ) -> Result<Option<String>, Error> {
-        #[derive(Serialize)]
-        struct Lookup<'a> {
-            #[serde(flatten)]
-            application: ApplicationLookup<'a>,
-            sequence: u64,
-        }
-
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Receipt {
@@ -719,7 +753,7 @@ impl Client {
             .send(
                 "v1/application-subscriptions/renewal-events/receipt",
                 session,
-                &Lookup {
+                &RenewalLookup {
                     application: ApplicationLookup {
                         scope,
                         resource_ref,
@@ -730,5 +764,131 @@ impl Client {
             .await?
             .required()?;
         Ok(receipt.map(|receipt| receipt.receipt_ref))
+    }
+
+    /// Verify the queue identity, including when Commerce reports it empty.
+    pub async fn next_scoped_application_renewal_event(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+    ) -> Result<Option<ApplicationRenewalEvent>, Error> {
+        let response: ScopedRenewalEvent = self
+            .send(
+                "v1/application-subscriptions/renewal-events/next-with-identity",
+                session,
+                &ApplicationLookup {
+                    scope,
+                    resource_ref,
+                },
+            )
+            .await?
+            .required()?;
+        if !response.resource.matches(scope, resource_ref) {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(response.event)
+    }
+
+    pub async fn acknowledge_scoped_application_renewal_event(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+        sequence: u64,
+        receipt_ref: &str,
+    ) -> Result<(), Error> {
+        let response: ScopedRenewalReceipt = self
+            .send(
+                "v1/application-subscriptions/renewal-events/ack-with-receipt",
+                session,
+                &RenewalAcknowledgment {
+                    event: RenewalLookup {
+                        application: ApplicationLookup {
+                            scope,
+                            resource_ref,
+                        },
+                        sequence,
+                    },
+                    receipt_ref,
+                },
+            )
+            .await?
+            .required()?;
+        if !response.resource.matches(scope, resource_ref)
+            || response.sequence != sequence
+            || response.receipt_ref.as_deref() != Some(receipt_ref)
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(())
+    }
+
+    pub async fn scoped_application_renewal_event_receipt(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+        sequence: u64,
+    ) -> Result<Option<String>, Error> {
+        let response: ScopedRenewalReceipt = self
+            .send(
+                "v1/application-subscriptions/renewal-events/receipt-with-identity",
+                session,
+                &RenewalLookup {
+                    application: ApplicationLookup {
+                        scope,
+                        resource_ref,
+                    },
+                    sequence,
+                },
+            )
+            .await?
+            .required()?;
+        if !response.resource.matches(scope, resource_ref) || response.sequence != sequence {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(response.receipt_ref)
+    }
+}
+
+#[cfg(test)]
+mod renewal_identity_tests {
+    use super::*;
+
+    #[test]
+    fn empty_renewal_queue_requires_explicit_null_and_matching_identity() {
+        let scope = Scope { store: 1, payer: 2 };
+        let resource = "site:original";
+        let mut reply = serde_json::json!({ "store": 1, "payer": 2, "resourceRef": resource });
+        assert!(serde_json::from_value::<ScopedRenewalEvent>(reply.clone()).is_err());
+        assert!(serde_json::from_str::<ScopedRenewalEvent>("null").is_err());
+        reply["event"] = serde_json::Value::Null;
+        let queue: ScopedRenewalEvent = serde_json::from_value(reply).unwrap();
+        assert!(queue.event.is_none());
+        assert!(queue.resource.matches(scope, resource));
+        assert!(!queue.resource.matches(scope, "site:other"));
+        assert!(
+            !queue
+                .resource
+                .matches(Scope { store: 1, payer: 3 }, resource)
+        );
+    }
+
+    #[test]
+    fn renewal_receipt_requires_the_sequence_and_a_receipt_field() {
+        let mut reply = serde_json::json!({
+            "store": 1, "payer": 2, "resourceRef": "site:original", "sequence": 1,
+        });
+        assert!(serde_json::from_value::<ScopedRenewalReceipt>(reply.clone()).is_err());
+        reply["receiptRef"] = serde_json::Value::Null;
+        assert!(
+            serde_json::from_value::<ScopedRenewalReceipt>(reply.clone())
+                .unwrap()
+                .receipt_ref
+                .is_none()
+        );
+        reply.as_object_mut().unwrap().remove("sequence");
+        assert!(serde_json::from_value::<ScopedRenewalReceipt>(reply).is_err());
     }
 }
