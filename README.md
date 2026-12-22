@@ -24,6 +24,9 @@ The Rust [server adapters](comps/rust/auth/README.md) handle Confirm login
 completion and RBAC credential redemption and renewal. Applications supply
 their own durable login storage and policy mapping.
 
+The Rust [Sites SDK and CLI](comps/rust/sites/README.md) resolve Sites and manage
+Git publication jobs through the Sites control plane.
+
 For agent-assisted integration work, see the [use-confirm-sdk skill](.codex/skills/use-confirm-sdk/SKILL.md).
 
 For Confirm sign-in, use the shared [receipt-ID contract](docs/contracts/confirm.md):

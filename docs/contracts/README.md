@@ -12,3 +12,6 @@ sign-in flow and the shared response decryption and verification rules.
 
 The [Commerce Merchant contract](commerce.md) covers checkout, receipt recovery,
 and the payer-scoped Billing balance read.
+
+The [Sites CLI contract](sites.md) covers device sign-in, Site resolution,
+Git publication submission, status, and transcripts.

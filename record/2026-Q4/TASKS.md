@@ -6,6 +6,7 @@
 
 ## SDK packages
 
+- [x] Add the [Rust Sites SDK and CLI](../../comps/rust/sites/README.md) for device sign-in and Git publication. The locked Rust workspace passed 43 tests, including publication request and Studio response contract coverage.
 - [x] Recover Market operator writes after HTTP timeouts or throttling using [the existing bounded readback or exact replay](../../docs/contracts/commerce.md#private-market-operators).
 - [~] Qualify the [shared Rust server adapters](../../comps/rust/auth/README.md) at one SDK pin. Preserve independent Confirm and RBAC builds and confirm application provisioning, live baselines, and release qualification with the shared-auth Team.
 - [x] Scaffold the canonical Rust crate and the Go and TypeScript compatibility packages. `make check` passed, and separate consumers imported the packaged Rust crate, local Go module, and npm tarball.
