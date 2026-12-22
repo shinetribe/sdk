@@ -116,6 +116,38 @@ pub struct ApplicationSubscription<'a> {
     pub amount_minor: u64,
 }
 
+#[derive(Clone, Copy, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPlanSelection<'a> {
+    #[serde(flatten)]
+    pub scope: Scope,
+    pub resource_ref: &'a str,
+    pub revision: u32,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPlanChange<'a> {
+    #[serde(flatten)]
+    pub selection: ApplicationPlanSelection<'a>,
+    pub reference: &'a str,
+    pub due: u64,
+    pub expected_version: u32,
+    pub max_amount_minor: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct ApplicationPlanChangeQuote {
+    pub due: u64,
+    pub version: u32,
+    pub plan: SubscriptionPlan,
+}
+
+#[derive(Deserialize)]
+struct AcceptedPlanChange {
+    version: u32,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum ApplicationSubscriptionReview {
@@ -314,13 +346,9 @@ impl Client {
         session: &str,
         change: &impl Serialize,
     ) -> Result<u32, Error> {
-        #[derive(Deserialize)]
-        struct Accepted {
-            version: u32,
-        }
         self.send("v1/subscription/accept-plan-change", session, change)
             .await?
-            .required::<Accepted>()
+            .required::<AcceptedPlanChange>()
             .map(|accepted| accepted.version)
     }
 
@@ -453,6 +481,43 @@ impl Client {
         .await?
         .required::<Cancellation>()
         .map(|cancelled| cancelled.paid_through)
+    }
+
+    pub async fn quote_application_plan_change(
+        &self,
+        session: &str,
+        selection: &ApplicationPlanSelection<'_>,
+    ) -> Result<ApplicationPlanChangeQuote, Error> {
+        self.send(
+            "v1/application-subscriptions/quote-plan-change",
+            session,
+            selection,
+        )
+        .await?
+        .required()
+    }
+
+    pub async fn accept_application_plan_change(
+        &self,
+        session: &str,
+        change: &ApplicationPlanChange<'_>,
+        payer_binding_revision: u32,
+    ) -> Result<u32, Error> {
+        let accepted = self
+            .send(
+                "v1/application-subscriptions/accept-plan-change",
+                session,
+                &BoundConsent {
+                    terms: change,
+                    payer_binding_revision,
+                },
+            )
+            .await?
+            .required::<AcceptedPlanChange>()?;
+        if accepted.version.checked_sub(1) != Some(change.expected_version) {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(accepted.version)
     }
 
     pub async fn next_application_renewal_event(

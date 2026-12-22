@@ -40,6 +40,7 @@ pub use market::{
     MarketReceipt, MarketReceiptLine, MarketSession,
 };
 pub use subscription::{
+    ApplicationPlanChange, ApplicationPlanChangeQuote, ApplicationPlanSelection,
     ApplicationRenewalEvent, ApplicationSubscription, ApplicationSubscriptionAccess,
     ApplicationSubscriptionReview, PlanCadence, SubscriptionEnrollment, SubscriptionPeriod,
     SubscriptionPlan, SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalEventKind,

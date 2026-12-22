@@ -77,6 +77,12 @@ session. The application reads the receipt before provisioning and reports
 the outcome with `finish_application_purchase`. Replay an uncertain request
 using the original reference.
 
+`quote_application_plan_change` returns a Site agreement's renewal boundary,
+consent version, and quoted plan. Pass the exact quote and a stable consent
+reference to `accept_application_plan_change` with the current payer-binding
+revision. Reusing the same request can recover an uncertain acceptance. The
+client verifies that Commerce returned the expected successor consent version.
+
 If an error response body is unreadable or exceeds the 4 KiB limit, the
 client still reports the received HTTP status. A missing or unreadable body
 cannot establish a typed rejection or confirm a successful operation.
