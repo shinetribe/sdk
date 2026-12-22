@@ -1,4 +1,9 @@
 {
+  "sellerItems": {
+    "request": {"store": 1, "payer": 23, "afterItem": 0},
+    "status": 200,
+    "response": {"items": [{"item": 5, "nextRevision": 2, "pending": false}], "nextAfterItem": null}
+  },
   "sellerOfferProposalStatus": {
     "request": {"store": 1, "payer": 23, "item": 5, "revision": 1},
     "status": 200,
