@@ -110,6 +110,7 @@ bearer session.
 | `/v1/authority/market/seller-account` | `store`, `seller`, `approval` | `accepted: true` |
 | `/v1/authority/market/seller-account/status` | `store`, `seller` | `approval` |
 | `/v1/authority/market/seller-account/by-review` | `store`, `approval` | `seller` |
+| `/v1/authority/market/seller-scope` | `store`, `domain`, `approval`, `subject`, `principal`, `seller`, `resource`, `organization`, `minimumPolicyVersion` | `accepted: true` |
 | `/v1/authority/billing/payer` | `subject`, `installation`, `store`, `attachmentRevision`, `payer`, `revision` | `accepted: true` |
 | `/v1/authority/billing/payer/status` | `subject`, `installation` | `revision`, `attachmentRevision`, `payer`, `currentAttachmentRevision`, `currentStore` |
 | `/v1/catalog/market-items/assign` | `store`, `item`, `seller` | `accepted: true` |
@@ -133,6 +134,14 @@ unpublished item to the seller. Both operations support replay of the exact
 request after an uncertain result. Conflicting enrollments and assignments
 are rejected. The onboarding review and payout eligibility have separate
 owners.
+
+Use `AuthorityOperator::map_market_seller` or `authority map-seller` after
+enrollment to add a seller to a configured store. Supply the review reference,
+the bound Confirm projection, current organization, the reviewed RBAC
+resource, and an RBAC version newer than the installed snapshot. Existing
+mappings must agree with the original bindings. The new seller account
+requires a snapshot at or above the requested version and an explicit grant
+for the operation. The CLI recovers an uncertain reply with one exact replay.
 
 After Catalog assigns an unpublished item, provision its reviewed opening
 quantity through Inventory before approving the first Market Offer. The

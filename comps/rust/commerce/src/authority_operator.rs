@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 const MARKET_SELLER_ACCOUNT: &str = "v1/authority/market/seller-account";
 const MARKET_SELLER_ACCOUNT_STATUS: &str = "v1/authority/market/seller-account/status";
 const MARKET_SELLER_BY_REVIEW: &str = "v1/authority/market/seller-account/by-review";
+const MARKET_SELLER_SCOPE: &str = "v1/authority/market/seller-scope";
 const APPLICATION_FULFILLMENT_STATUS: &str =
     "v1/authority/application-purchases/fulfillment/status";
 const BILLING_PAYER: &str = "v1/authority/billing/payer";
@@ -24,6 +25,21 @@ pub struct MarketSellerEnrollment<'a> {
 #[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct MarketSellerEnrollmentStatus {
     pub approval: String,
+}
+
+/// The reviewed seller's Commerce-to-RBAC mapping and its first policy version.
+#[derive(Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MarketSellerPolicyMapping {
+    pub store: u32,
+    pub domain: String,
+    pub approval: String,
+    pub subject: u32,
+    pub principal: String,
+    pub seller: u32,
+    pub resource: String,
+    pub organization: u32,
+    pub minimum_policy_version: u64,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -94,6 +110,15 @@ impl AuthorityOperator {
     /// Set or revoke the payer for the reviewed subject and installation.
     pub async fn bind_billing_payer(&self, request: &BillingPayerBinding) -> Result<(), Error> {
         self.0.submit(BILLING_PAYER, request).await
+    }
+
+    /// Add the mapping for an enrolled seller. Commerce authorizes Offers only
+    /// after the required RBAC snapshot arrives and its grants allow the action.
+    pub async fn map_market_seller(
+        &self,
+        mapping: &MarketSellerPolicyMapping,
+    ) -> Result<(), Error> {
+        self.0.submit(MARKET_SELLER_SCOPE, mapping).await
     }
 
     /// Read the recorded binding with the current attachment scope.
@@ -177,8 +202,31 @@ impl AuthorityOperator {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::private_operator::accepted;
     use crate::tests::response;
     use serde_json::json;
+
+    #[test]
+    fn market_seller_mapping_preserves_review_and_policy_version() {
+        let fixtures: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../../test/conformance/commerce-catalog-operator.json"
+        ))
+        .unwrap();
+        let scenario = &fixtures["mapMarketSeller"];
+        let mapping = MarketSellerPolicyMapping {
+            store: 1,
+            domain: "commerce".into(),
+            approval: "review:orchard-23".into(),
+            subject: 4,
+            principal: "merchant:user:orchard".into(),
+            seller: 23,
+            resource: "account:23".into(),
+            organization: 3,
+            minimum_policy_version: 2,
+        };
+        assert_eq!(serde_json::to_value(mapping).unwrap(), scenario["request"]);
+        accepted(response(scenario)).unwrap();
+    }
 
     #[test]
     fn payer_binding_requires_explicit_revocation() {

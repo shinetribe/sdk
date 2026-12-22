@@ -55,8 +55,8 @@ target/debug/commerce-market-operator authority \
 The request file has one `operation` and one `request`. For example, an
 Authority enrollment read uses `{"operation":"enrollment","request":{"store":1,"seller":23}}`.
 Use the fields of the corresponding Commerce operator route inside `request`.
-The `authority` role handles `enroll`, `enrollment`, `by-review`, `bind-payer`,
-and `payer-binding`. The `catalog` role
+The `authority` role handles `enroll`, `enrollment`, `by-review`, `map-seller`,
+`bind-payer`, and `payer-binding`. The `catalog` role
 handles `assign`, `assignment`, `pending-proposals`, `proposal`,
 `proposal-status`, `decline`, `register`, `registration`, `approve`, and
 `approval`.

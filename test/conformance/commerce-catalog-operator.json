@@ -1,4 +1,19 @@
 {
+  "mapMarketSeller": {
+    "request": {
+      "store": 1,
+      "domain": "commerce",
+      "approval": "review:orchard-23",
+      "subject": 4,
+      "principal": "merchant:user:orchard",
+      "seller": 23,
+      "resource": "account:23",
+      "organization": 3,
+      "minimumPolicyVersion": 2
+    },
+    "status": 200,
+    "response": {"accepted": true}
+  },
   "offerProposalStatus": {
     "request": {"store": 1, "item": 4, "revision": 3},
     "status": 200,

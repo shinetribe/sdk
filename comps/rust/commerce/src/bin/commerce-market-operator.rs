@@ -4,7 +4,7 @@ use shinetribe_commerce_sdk::{
     AuthorityOperator, BillingPayerBinding, BillingPayerBindingStatus, BillingPayerScope,
     CatalogOperator, Error as CommerceError, InventoryOperator, MarketItemAssignment,
     MarketItemAssignmentStatus, MarketItemScope, MarketOfferApproval, MarketOfferApprovalStatus,
-    MarketOfferScope, MarketSellerEnrollment, MarketSellerRegistration,
+    MarketOfferScope, MarketSellerEnrollment, MarketSellerPolicyMapping, MarketSellerRegistration,
     MarketSellerRegistrationStatus, MarketSellerScope, OfferProposalScope, OfferProposalState,
     OfferProposalTerms, OpeningStock, PendingOfferProposalQuery,
 };
@@ -35,6 +35,7 @@ enum AuthorityAction {
         store: u32,
         approval: String,
     },
+    MapSeller(MarketSellerPolicyMapping),
 }
 
 #[derive(Deserialize)]
@@ -130,6 +131,13 @@ async fn authority(
                 .await?
                 .map_or(Value::Null, |seller| json!({ "seller": seller })));
         }
+        AuthorityAction::MapSeller(mapping) => {
+            confirm_replay(
+                client.map_market_seller(&mapping).await,
+                client.map_market_seller(&mapping),
+            )
+            .await?;
+        }
     }
     Ok(json!({ "accepted": true }))
 }
@@ -163,12 +171,25 @@ async fn inventory(
     action: InventoryAction,
 ) -> Result<Value, CommerceError> {
     let InventoryAction::OpenStock(stock) = action;
-    if let Err(error) = client.provision_opening_stock(stock).await {
-        if !uncertain_write(&error) || client.provision_opening_stock(stock).await.is_err() {
-            return Err(error);
-        }
-    }
+    confirm_replay(
+        client.provision_opening_stock(stock).await,
+        client.provision_opening_stock(stock),
+    )
+    .await?;
     Ok(json!({ "accepted": true }))
+}
+
+async fn confirm_replay(
+    result: Result<(), CommerceError>,
+    retry: impl Future<Output = Result<(), CommerceError>>,
+) -> Result<(), CommerceError> {
+    let Err(error) = result else {
+        return Ok(());
+    };
+    if uncertain_write(&error) && retry.await.is_ok() {
+        return Ok(());
+    }
+    Err(error)
 }
 
 async fn catalog(client: CatalogOperator, action: CatalogAction) -> Result<Value, Box<dyn Error>> {
