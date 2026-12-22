@@ -78,10 +78,21 @@ cover accepted terms, cursor paging, and receipt lookup.
 without a Merchant credential. It requires revision 1 and
 `payerBindingFence: true` before Home renders or accepts a consent form.
 
-Home accepts a purchase through `accept_application_purchase_for_binding`
-with `payerBindingRevision` from the Billing session. The revision is
-optional in session replies for compatibility with older ingress. Home
-requires it for purchase review and payment.
+Home uses `review_application_purchase_with_identity` to send `store`,
+`payer`, and `reference` to `/v1/application-purchases/review-with-identity`.
+The response returns those fields with `terms`, `state`, and any fulfillment
+confirmation. The SDK requires the returned scope and reference to match.
+It returns `None` only for `404` with `error: "purchase_missing"`.
+
+Home uses `accept_application_purchase_with_receipt` to submit the original
+scope, reference, and exact terms to `/v1/application-purchases/accept-with-receipt`.
+The route requires `payerBindingRevision` from the reviewed Billing session.
+The SDK checks all those fields against the successful receipt. When a receipt
+is missing or mismatched, review the original purchase or retry the same
+acceptance. The receipt route and `accept_application_purchase_for_binding`
+use the same durable operation and replay rules. Deploy the identified
+Merchant routes before advancing Home.
+
 The subscription `*_for_binding` methods carry the same revision for general
 and Site enrollment, re-enrollment, and plan changes. The binding applies
 when Commerce records the new consent.
