@@ -46,6 +46,16 @@ pub struct ApplicationPurchaseOutcome {
     pub refunded_minor: u64,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct FulfillmentReceipt {
+    #[serde(flatten)]
+    scope: Scope,
+    reference: String,
+    fulfilled: bool,
+    refunded_minor: u64,
+}
+
 #[derive(Serialize)]
 struct Finish<'a> {
     #[serde(flatten)]
@@ -163,6 +173,36 @@ impl Client {
         )
         .await?
         .required()
+    }
+
+    /// Finish or replay fulfillment and require a receipt for the original request.
+    pub async fn finish_application_purchase_with_receipt(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+        fulfilled: bool,
+    ) -> Result<ApplicationPurchaseOutcome, Error> {
+        let receipt: FulfillmentReceipt = self
+            .send(
+                "v1/application-purchases/finish-with-receipt",
+                session,
+                &Finish {
+                    lookup: ReceiptLookup { scope, reference },
+                    fulfilled,
+                },
+            )
+            .await?
+            .required()?;
+        if receipt.scope != scope
+            || receipt.reference != reference
+            || receipt.fulfilled != fulfilled
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(ApplicationPurchaseOutcome {
+            refunded_minor: receipt.refunded_minor,
+        })
     }
 
     pub async fn retire_expired_application_purchase(

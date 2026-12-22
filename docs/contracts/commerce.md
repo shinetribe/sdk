@@ -79,6 +79,17 @@ when Commerce records the new consent.
 
 ### Application fulfillment status
 
+Use `Client::finish_application_purchase_with_receipt` to submit or replay
+the provisioning outcome with the original Merchant application session.
+It posts `store`, `payer`, `reference`, and `fulfilled` to
+`/v1/application-purchases/finish-with-receipt`. The reply carries the same
+fields plus `refundedMinor`. The SDK validates the scope, reference, and
+outcome before returning the amount for comparison with the local record.
+An incomplete or mismatched success reply returns `InvalidResponse`.
+Deploy the new Merchant route before enabling this method in a worker.
+The separate `finish_application_purchase` method serves callers using
+the original amount-only route.
+
 `AuthorityOperator::application_fulfillment_status` posts `store`, `payer`,
 and `reference` to `/v1/authority/application-purchases/fulfillment/status`
 on the pinned Authority mTLS listener. The reply contains `installation`,
