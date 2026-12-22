@@ -176,8 +176,9 @@ version. Offer approval also binds the exact seller registration and proposed
 Offer revisions. The operator registers existing Exchange seller accounts.
 Entity verification and financial account provisioning are separate.
 
-Read back the committed version and exact terms after a transport failure or
-`503`. An unchanged current revision can allow replay of the original
+The CLI applies its bounded readback or exact replay after a transport failure,
+invalid acknowledgment, `408`, `429`, or server error. An unchanged current
+revision can allow replay of the original
 command. A newer revision requires reviewing the current state before
 submitting another write. A null `currentAttachmentRevision` indicates
 detachment from the requested store. A `409` is a rejected write. The

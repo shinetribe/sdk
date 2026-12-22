@@ -64,8 +64,10 @@ The `inventory` role handles `open-stock` with `item` and `quantity`. The
 command retries the exact opening terms once if Inventory's reply is uncertain.
 
 Writes return `{"accepted":true}` on success. Reads return the scoped
-record or `null` for a confirmed absence. After an uncertain write the
-command uses the same listener identity to read committed state. A decline
+record or `null` for a confirmed absence. Timeouts (`408`), throttled
+replies (`429`), server errors, and unreadable acknowledgments use the
+command's existing readback or exact replay. Readback uses the same listener
+identity. A decline
 requires a recorded `declined` decision and the exact original proposal
 terms. If the read cannot confirm the original request, the command
 returns the original error and exits nonzero. Enrollment consumes an opaque

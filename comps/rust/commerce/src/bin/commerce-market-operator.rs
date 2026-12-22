@@ -161,7 +161,9 @@ async fn confirm_write<T: PartialEq>(
 fn uncertain_write(error: &CommerceError) -> bool {
     match error {
         CommerceError::Transport(_) | CommerceError::InvalidResponse => true,
-        CommerceError::Service { status, .. } => status.is_server_error(),
+        CommerceError::Service { status, .. } => {
+            status.is_server_error() || matches!(status.as_u16(), 408 | 429)
+        }
         _ => false,
     }
 }
