@@ -1,0 +1,39 @@
+{
+  "senderId": "service:shannahs-runtime",
+  "requestId": "client-request-id",
+  "request": {
+    "domainId": "shannahs",
+    "subjectId": "shannahs:user:alice",
+    "action": "account.read",
+    "resourceId": "shannahs:account:alice"
+  },
+  "envelope": {
+    "id": "server-response-id",
+    "from_id": "rbac-api",
+    "to_ids": ["service:shannahs-runtime"],
+    "type_": "rbac.authorize.ok",
+    "version": 1
+  },
+  "response": {
+    "decision": "allow",
+    "policyVersion": "policy-2",
+    "subjectId": "shannahs:user:alice",
+    "action": "account.read",
+    "resourceId": "shannahs:account:alice"
+  },
+  "invalidEnvelopes": [
+    {"id": ""},
+    {"from_id": "other-service"},
+    {"to_ids": ["service:other"]},
+    {"type_": "rbac.explain.ok"},
+    {"version": 2}
+  ],
+  "invalidResponses": [
+    {"decision": "maybe"},
+    {"policyVersion": ""},
+    {"subjectId": "shannahs:user:bob"},
+    {"action": "account.delete"},
+    {"resourceId": "shannahs:account:bob"},
+    {"domainId": "other"}
+  ]
+}

@@ -26,9 +26,12 @@ work or general account administration.
   resources, roles, and resource-scoped bindings before changing code.
 - Derive actor identity from verified credentials. Treat message/body subject
   fields as requested targets, never as proof of the caller's identity.
-- Use the SDK clients in `comps/rust/src/rbac`, `comps/golang/rbac`, or
-  `comps/typescript/src/rbac`. Use canonical `rbac.*` message names; do not
-  write RBAC storage directly.
+- Use the typed `AuthorizationClient` for `rbac.authorize`. It checks the
+  reply against the operation and returns a typed decision. The client
+  requires the direct HTTPS path described in the message contract.
+- Use the message clients in `comps/rust/rbac`, `comps/golang/rbac`, or
+  `comps/typescript/rbac` for other canonical `rbac.*` operations. Keep
+  RBAC storage behind the service.
 - Enforce deny-by-default. Local snapshots must be domain-scoped and current;
   missing or invalid policy fails closed. Entitlements are for discovery, not
   standing authorization.

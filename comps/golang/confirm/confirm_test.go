@@ -220,20 +220,27 @@ func TestVerifyConfirmationReceiptDecryptsAndChecksReceiptID(t *testing.T) {
 		Attestation:        map[string]any{"signed_payload_hash": "sha256:abc123"},
 		EncryptedResponses: []EncryptedConfirmationResponse{encrypted},
 	}
-	verified, err := VerifyConfirmationReceipt(receipt, "requester_key", string(privateKeyPEM), jwks, VerifyConfirmationResponseInput{
+	input := VerifyConfirmationResponseInput{
 		Issuer: strptr("https://confirm.example.com"), Audience: strptr("app_123"), RequesterOrigin: strptr("https://requester.example.com"),
 		Now: u64ptr(1_700_000_100), RequireConfirmed: true,
-	}, NewMemoryResponseReplayCache())
+	}
+	cache := NewMemoryResponseReplayCache()
+	wrongReceipt := receipt
+	wrongReceipt.ReceiptID = "rcpt_other"
+	_, err = VerifyConfirmationReceipt(wrongReceipt, "requester_key", string(privateKeyPEM), jwks, input, cache)
+	if !errors.Is(err, ErrReceiptIDMismatch) {
+		t.Fatalf("mismatch err = %v", err)
+	}
+	verified, err := VerifyConfirmationReceipt(receipt, "requester_key", string(privateKeyPEM), jwks, input, cache)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if verified.Receipt.ReceiptID != "rcpt_123" || verified.Response.Claims.ReceiptID != "rcpt_123" {
 		t.Fatalf("verified = %#v", verified)
 	}
-	receipt.ReceiptID = "rcpt_other"
-	_, err = VerifyConfirmationReceipt(receipt, "requester_key", string(privateKeyPEM), jwks, VerifyConfirmationResponseInput{Now: u64ptr(1_700_000_100), RequireConfirmed: true}, nil)
-	if !errors.Is(err, ErrReceiptIDMismatch) {
-		t.Fatalf("mismatch err = %v", err)
+	_, err = VerifyConfirmationReceipt(receipt, "requester_key", string(privateKeyPEM), jwks, input, cache)
+	if !errors.Is(err, ErrReplayDetected) {
+		t.Fatalf("replay err = %v", err)
 	}
 }
 

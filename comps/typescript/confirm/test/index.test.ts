@@ -194,19 +194,25 @@ test("verify confirmation receipt checks response token and receipt id", () => {
     attestation: { signed_payload_hash: "sha256:abc123" },
     encryptedResponses: [encryptTestConfirmationResponse(token, "requester_key", recipientPublicJwk)],
   };
-  const verified = verifyConfirmationReceipt(receipt, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, {
+  const input = {
     issuer: "https://confirm.example.com",
     audience: "app_123",
     requesterOrigin: "https://requester.example.com",
     now: 1_700_000_100,
     requireConfirmed: true,
-  }, new MemoryResponseReplayCache());
+  };
+  const cache = new MemoryResponseReplayCache();
+  assert.throws(
+    () => verifyConfirmationReceipt({ ...receipt, receiptId: "rcpt_other" }, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, input, cache),
+    (error) => error instanceof ConfirmSdkError && error.code === "receipt_id_mismatch",
+  );
+  const verified = verifyConfirmationReceipt(receipt, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, input, cache);
   assert.equal(verified.receipt.receiptId, "rcpt_123");
   assert.equal(verified.response.claims.receipt_id, "rcpt_123");
 
   assert.throws(
-    () => verifyConfirmationReceipt({ ...receipt, receiptId: "rcpt_other" }, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, { now: 1_700_000_100, requireConfirmed: true }),
-    (error) => error instanceof ConfirmSdkError && error.code === "receipt_id_mismatch",
+    () => verifyConfirmationReceipt(receipt, "requester_key", recipientPrivateKeyPem, { keys: [publicJwk] }, input, cache),
+    (error) => error instanceof ConfirmSdkError && error.code === "replay_detected",
   );
 });
 

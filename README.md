@@ -20,6 +20,10 @@ Each service has its own package under `comps/<language>/<service>/`.
 
 Run `make check` to validate all three components, or `make check-rust`, `make check-go`, or `make check-typescript` to check one.
 
+The Rust [server adapters](comps/rust/auth/README.md) handle Confirm login
+completion and RBAC credential redemption and renewal. Applications supply
+their own durable login storage and policy mapping.
+
 For agent-assisted integration work, see the [use-confirm-sdk skill](.codex/skills/use-confirm-sdk/SKILL.md).
 
 For Confirm sign-in, use the shared [receipt-ID contract](docs/contracts/confirm.md):

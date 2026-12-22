@@ -770,15 +770,20 @@ func VerifyConfirmationResponseToken(token string, jwks JWKS, input VerifyConfir
 	if input.RequesterOrigin != nil && (claims.RequesterOrigin == nil || *claims.RequesterOrigin != *input.RequesterOrigin) {
 		return VerifiedConfirmationResponse{}, ErrRequesterOriginMismatch
 	}
-	if replayCache != nil {
-		if claims.JTI == nil || strings.TrimSpace(*claims.JTI) == "" {
-			return VerifiedConfirmationResponse{}, ErrMissingJTI
-		}
-		if err := replayCache.CheckAndStore(*claims.JTI, claims.ReceiptID); err != nil {
-			return VerifiedConfirmationResponse{}, err
-		}
+	if err := claimResponseReplay(claims, replayCache); err != nil {
+		return VerifiedConfirmationResponse{}, err
 	}
 	return VerifiedConfirmationResponse{Header: header, Claims: claims}, nil
+}
+
+func claimResponseReplay(claims ConfirmationResponseClaims, replayCache ResponseReplayCache) error {
+	if replayCache != nil {
+		if claims.JTI == nil || strings.TrimSpace(*claims.JTI) == "" {
+			return ErrMissingJTI
+		}
+		return replayCache.CheckAndStore(*claims.JTI, claims.ReceiptID)
+	}
+	return nil
 }
 
 func VerifyConfirmationReceipt(receipt ConfirmationReceipt, recipientKeyID, recipientPrivateKeyPEM string, jwks JWKS, input VerifyConfirmationResponseInput, replayCache ResponseReplayCache) (VerifiedConfirmationReceipt, error) {
@@ -793,12 +798,15 @@ func VerifyConfirmationReceipt(receipt ConfirmationReceipt, recipientKeyID, reci
 	if err != nil {
 		return VerifiedConfirmationReceipt{}, err
 	}
-	response, err := VerifyConfirmationResponseToken(responseToken, jwks, input, replayCache)
+	response, err := VerifyConfirmationResponseToken(responseToken, jwks, input, nil)
 	if err != nil {
 		return VerifiedConfirmationReceipt{}, err
 	}
 	if response.Claims.ReceiptID != receipt.ReceiptID {
 		return VerifiedConfirmationReceipt{}, ErrReceiptIDMismatch
+	}
+	if err := claimResponseReplay(response.Claims, replayCache); err != nil {
+		return VerifiedConfirmationReceipt{}, err
 	}
 	return VerifiedConfirmationReceipt{Receipt: receipt, Response: response}, nil
 }
