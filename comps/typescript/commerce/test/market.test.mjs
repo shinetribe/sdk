@@ -79,3 +79,19 @@ test('Market contract read sends no credentials and requires the supported revis
     assert.equal(await read(), compatible)
   }
 })
+
+test('Merchant error status survives an unreadable body without inventing a typed result', async () => {
+  for (const [status, body] of [
+    [429, 'x'.repeat(4097)],
+    [403, '<html>Denied</html>'],
+    [404, null],
+    [503, new ReadableStream({ start(controller) { controller.error(new Error('truncated')) } })],
+  ]) {
+    const client = createCommerceClient('https://merchant.example', {
+      fetchRequest: async () => new Response(body, { status }),
+    })
+    assert.deepEqual(await client('/v1/market/receipt', 'fixture-session', fixtures.market.missingReceipt.request), {
+      status, body: { error: 'commerce_error_body_unavailable' },
+    })
+  }
+})

@@ -280,8 +280,18 @@ fn add_tls_roots(
 }
 
 async fn send_request(request: reqwest::RequestBuilder) -> Result<Response, Error> {
-    let mut response = request.send().await.map_err(Error::Transport)?;
+    let response = request.send().await.map_err(Error::Transport)?;
     let status = response.status();
+    let body = match read_response_body(response).await {
+        Ok(body) => body,
+        Err(error) if status.is_success() => return Err(error),
+        // The status is usable, but partial bytes cannot prove a typed problem.
+        Err(_) => Vec::new(),
+    };
+    Ok(Response { status, body })
+}
+
+async fn read_response_body(mut response: reqwest::Response) -> Result<Vec<u8>, Error> {
     let mut body = Vec::new();
     while let Some(chunk) = response.chunk().await.map_err(Error::Transport)? {
         if chunk.len() > MAX_RESPONSE_BYTES - body.len() {
@@ -289,7 +299,7 @@ async fn send_request(request: reqwest::RequestBuilder) -> Result<Response, Erro
         }
         body.extend_from_slice(&chunk);
     }
-    Ok(Response { status, body })
+    Ok(body)
 }
 
 struct Response {

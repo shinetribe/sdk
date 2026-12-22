@@ -20,6 +20,9 @@ distinguish a denial, a missing receipt, and an uncertain outcome. It caps
 responses at 4 KiB, rejects redirects, and leaves retry decisions to the
 caller. JavaScript consumers must use amounts and cursors representable as
 safe integers.
+If an error body is missing, unreadable, or oversized, the client returns the
+received status with `commerce_error_body_unavailable`. That fallback
+provides no typed denial detail or receipt-missing confirmation.
 
 Use `createMarketContractReader(origin)` for a credential-free rollout check.
 The returned function resolves to `true` only when Merchant reports the

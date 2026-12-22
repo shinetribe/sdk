@@ -173,6 +173,12 @@ export function createCommerceClient(origin: string, { fetchRequest = fetch } = 
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(5000),
     })
-    return { status: response.status, body: await readReply(response.body) as MerchantContracts[Path][1] | MerchantProblem }
+    try {
+      const reply = await readReply(response.body) as MerchantContracts[Path][1] | MerchantProblem
+      return { status: response.status, body: reply }
+    } catch (error) {
+      if (response.ok) throw error
+      return { status: response.status, body: { error: 'commerce_error_body_unavailable' } }
+    }
   }
 }

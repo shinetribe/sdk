@@ -76,3 +76,7 @@ and exact terms. The buyer reviews and accepts those terms with their own
 session. The application reads the receipt before provisioning and reports
 the outcome with `finish_application_purchase`. Replay an uncertain request
 using the original reference.
+
+If an error response body is unreadable or exceeds the 4 KiB limit, the
+client still reports the received HTTP status. A missing or unreadable body
+cannot establish a typed rejection or confirm a successful operation.

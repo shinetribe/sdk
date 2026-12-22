@@ -11,6 +11,74 @@ pub(super) fn response(fixture: &Value) -> Response {
     }
 }
 
+#[cfg(feature = "market-operator")]
+#[test]
+fn response_body_failure_preserves_an_error_status_but_cannot_confirm_success() {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::TcpListener,
+        thread,
+    };
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    for (status, length, body) in [
+        (
+            429,
+            MAX_RESPONSE_BYTES + 1,
+            vec![b'x'; MAX_RESPONSE_BYTES + 1],
+        ),
+        (403, 64, b"truncated".to_vec()),
+        (
+            200,
+            MAX_RESPONSE_BYTES + 1,
+            vec![b'x'; MAX_RESPONSE_BYTES + 1],
+        ),
+        (200, 64, b"truncated".to_vec()),
+    ] {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let worker = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut request = BufReader::new(&stream);
+            let mut line = String::new();
+            loop {
+                line.clear();
+                assert!(request.read_line(&mut line).unwrap() > 0);
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            write!(
+                stream,
+                "HTTP/1.1 {status} Fixture\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+            stream.write_all(&body).unwrap();
+        });
+        let result = runtime
+            .block_on(send_request(http.get(format!("http://{address}"))))
+            .and_then(Response::required::<Receipt>);
+        worker.join().unwrap();
+        match status {
+            200 if length > MAX_RESPONSE_BYTES => {
+                assert!(matches!(result, Err(Error::InvalidResponse)))
+            }
+            200 => assert!(matches!(result, Err(Error::Transport(_)))),
+            _ => assert!(
+                matches!(result, Err(Error::Service { status: actual, rejection_code: None })
+                if actual.as_u16() == status)
+            ),
+        }
+    }
+}
+
 #[test]
 fn supplied_tls_roots_cannot_be_silently_ignored() {
     for invalid in [
