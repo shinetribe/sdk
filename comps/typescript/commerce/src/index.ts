@@ -78,6 +78,7 @@ interface MerchantContracts {
   '/v1/catalog/offer-proposals': [SellerOfferProposal, { accepted: true }]
   '/v1/catalog/offer-proposals/status': [Scope & { item: number; revision: number }, { state: OfferProposalState }]
   '/v1/catalog/seller-items': [Scope & { afterItem: number }, { items: SellerItem[]; nextAfterItem: number | null }]
+  '/v1/catalog/seller-accounts': [{ store: number; afterSeller: number }, { accounts: number[]; nextAfterSeller: number | null }]
 }
 
 const merchantRoutes = {
@@ -92,6 +93,7 @@ const merchantRoutes = {
   '/v1/catalog/offer-proposals': true,
   '/v1/catalog/offer-proposals/status': true,
   '/v1/catalog/seller-items': true,
+  '/v1/catalog/seller-accounts': true,
 } satisfies Record<keyof MerchantContracts, true>
 
 interface ConfirmBrowser {
