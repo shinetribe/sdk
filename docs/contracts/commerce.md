@@ -76,8 +76,9 @@ cover accepted terms, cursor paging, and receipt lookup.
 with `accepted: true`. `/v1/catalog/offer-proposals/status-with-identity`
 returns the requested scope, item, and revision with the state. Both use
 `payer` as the seller account. The TypeScript transport supports both routes.
-Storefronts can require the `identifiedOfferProposals` contract capability
-with `createMarketContractReader`'s `requireIdentifiedOfferProposals` option.
+`createMarketStorefrontContractReader` requires the
+`identifiedOfferProposals` contract capability in addition to the features
+checked by `createMarketContractReader`.
 
 ### Application purchase acceptance
 

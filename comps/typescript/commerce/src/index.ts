@@ -157,7 +157,15 @@ function commerceOrigin(origin: string) {
 
 export const marketContractRevision = 3
 
-export function createMarketContractReader(origin: string, { fetchRequest = fetch, requireIdentifiedOfferProposals = false } = {}) {
+export function createMarketContractReader(origin: string, { fetchRequest = fetch } = {}) {
+  return marketContractReader(origin, fetchRequest, false)
+}
+
+export function createMarketStorefrontContractReader(origin: string, { fetchRequest = fetch } = {}) {
+  return marketContractReader(origin, fetchRequest, true)
+}
+
+function marketContractReader(origin: string, fetchRequest: typeof fetch, requireIdentifiedOfferProposals: boolean) {
   const endpoint = new URL('/v1/market/contract', commerceOrigin(origin))
   return async () => {
     const response = await fetchRequest(endpoint, { redirect: 'error', signal: AbortSignal.timeout(5000) })

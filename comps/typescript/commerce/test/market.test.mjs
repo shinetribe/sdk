@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import { createCommerceClient, createMarketContractReader } from '../dist/index.js'
+import { createCommerceClient, createMarketContractReader, createMarketStorefrontContractReader } from '../dist/index.js'
 
 const fixtures = JSON.parse(await readFile(
   new URL('../../../../test/conformance/commerce-merchant.json', import.meta.url),
@@ -120,8 +120,7 @@ test('Storefronts that require identified Offer proposals reject older ingress',
     identifiedReceipts: true, identifiedCheckoutRetirement: true,
   }
   for (const supported of [true, false, undefined]) {
-    const read = createMarketContractReader('https://merchant.example', {
-      requireIdentifiedOfferProposals: true,
+    const read = createMarketStorefrontContractReader('https://merchant.example', {
       fetchRequest: async () => Response.json({ ...contract, identifiedOfferProposals: supported }),
     })
     assert.equal(await read(), supported === true)
