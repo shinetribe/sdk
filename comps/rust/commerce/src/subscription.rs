@@ -140,6 +140,23 @@ pub struct ApplicationPlanChange<'a> {
 pub struct ApplicationPlanChangeQuote {
     pub due: u64,
     pub version: u32,
+    #[serde(default)]
+    pub generation: u32,
+    pub plan: SubscriptionPlan,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationReenrollment<'a> {
+    #[serde(flatten)]
+    pub selection: ApplicationPlanSelection<'a>,
+    pub expected_generation: u32,
+    pub amount_minor: u64,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct ApplicationReenrollmentQuote {
+    pub generation: u32,
     pub plan: SubscriptionPlan,
 }
 
@@ -483,6 +500,35 @@ impl Client {
         .map(|cancelled| cancelled.paid_through)
     }
 
+    pub async fn cancel_application_generation(
+        &self,
+        session: &str,
+        scope: Scope,
+        resource_ref: &str,
+        generation: u32,
+    ) -> Result<u64, Error> {
+        #[derive(Serialize)]
+        struct Lookup<'a> {
+            #[serde(flatten)]
+            resource: ApplicationLookup<'a>,
+            generation: u32,
+        }
+        self.send(
+            "v1/application-subscriptions/cancel",
+            session,
+            &Lookup {
+                resource: ApplicationLookup {
+                    scope,
+                    resource_ref,
+                },
+                generation,
+            },
+        )
+        .await?
+        .required::<Cancellation>()
+        .map(|cancelled| cancelled.paid_through)
+    }
+
     pub async fn quote_application_plan_change(
         &self,
         session: &str,
@@ -503,21 +549,99 @@ impl Client {
         change: &ApplicationPlanChange<'_>,
         payer_binding_revision: u32,
     ) -> Result<u32, Error> {
+        self.submit_application_plan_change(
+            session,
+            change,
+            payer_binding_revision,
+            change.expected_version,
+        )
+        .await
+    }
+
+    pub async fn accept_application_generation_plan_change(
+        &self,
+        session: &str,
+        change: &ApplicationPlanChange<'_>,
+        generation: u32,
+        payer_binding_revision: u32,
+    ) -> Result<u32, Error> {
+        #[derive(Serialize)]
+        struct GenerationChange<'a> {
+            #[serde(flatten)]
+            change: &'a ApplicationPlanChange<'a>,
+            generation: u32,
+        }
+        self.submit_application_plan_change(
+            session,
+            GenerationChange { change, generation },
+            payer_binding_revision,
+            change.expected_version,
+        )
+        .await
+    }
+
+    async fn submit_application_plan_change(
+        &self,
+        session: &str,
+        terms: impl Serialize,
+        payer_binding_revision: u32,
+        expected_version: u32,
+    ) -> Result<u32, Error> {
         let accepted = self
             .send(
                 "v1/application-subscriptions/accept-plan-change",
                 session,
                 &BoundConsent {
-                    terms: change,
+                    terms,
                     payer_binding_revision,
                 },
             )
             .await?
             .required::<AcceptedPlanChange>()?;
-        if accepted.version.checked_sub(1) != Some(change.expected_version) {
+        if accepted.version.checked_sub(1) != Some(expected_version) {
             return Err(Error::InvalidResponse);
         }
         Ok(accepted.version)
+    }
+
+    pub async fn quote_application_reenrollment(
+        &self,
+        session: &str,
+        selection: &ApplicationPlanSelection<'_>,
+    ) -> Result<ApplicationReenrollmentQuote, Error> {
+        self.send(
+            "v1/application-subscriptions/quote-reenrollment",
+            session,
+            selection,
+        )
+        .await?
+        .required()
+    }
+
+    pub async fn reenroll_application_subscription(
+        &self,
+        session: &str,
+        request: &ApplicationReenrollment<'_>,
+        payer_binding_revision: u32,
+    ) -> Result<SubscriptionPeriod, Error> {
+        let period: SubscriptionPeriod = self
+            .send(
+                "v1/application-subscriptions/reenroll",
+                session,
+                &BoundConsent {
+                    terms: request,
+                    payer_binding_revision,
+                },
+            )
+            .await?
+            .required()?;
+        if period.revision != request.selection.revision
+            || period.amount_minor != request.amount_minor
+            || period.start >= period.end
+        {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(period)
     }
 
     pub async fn next_application_renewal_event(

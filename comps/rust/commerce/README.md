@@ -82,6 +82,10 @@ consent version, and quoted plan. Pass the exact quote and a stable consent
 reference to `accept_application_plan_change` with the current payer-binding
 revision. Reusing the same request can recover an uncertain acceptance. The
 client verifies that Commerce returned the expected successor consent version.
+Use `accept_application_generation_plan_change` and `cancel_application_generation`
+with the reviewed generation. `quote_application_reenrollment` returns the
+ended generation and the current terms for a successor. Use both in
+`reenroll_application_subscription` with the current payer-binding revision.
 
 If an error response body is unreadable or exceeds the 4 KiB limit, the
 client still reports the received HTTP status. A missing or unreadable body

@@ -41,9 +41,10 @@ pub use market::{
 };
 pub use subscription::{
     ApplicationPlanChange, ApplicationPlanChangeQuote, ApplicationPlanSelection,
-    ApplicationRenewalEvent, ApplicationSubscription, ApplicationSubscriptionAccess,
-    ApplicationSubscriptionReview, PlanCadence, SubscriptionEnrollment, SubscriptionPeriod,
-    SubscriptionPlan, SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalEventKind,
+    ApplicationReenrollment, ApplicationReenrollmentQuote, ApplicationRenewalEvent,
+    ApplicationSubscription, ApplicationSubscriptionAccess, ApplicationSubscriptionReview,
+    PlanCadence, SubscriptionEnrollment, SubscriptionPeriod, SubscriptionPlan,
+    SubscriptionPlanChange, SubscriptionRenewal, SubscriptionRenewalEventKind,
     SubscriptionRenewalTarget, SubscriptionSelection, SubscriptionStatus,
 };
 
