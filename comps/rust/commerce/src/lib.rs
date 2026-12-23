@@ -29,7 +29,10 @@ pub use catalog_operator::{
     OfferProposalScope, OfferProposalState, OfferProposalStatus, OfferProposalTerms,
     PendingOfferProposalPage, PendingOfferProposalQuery,
 };
-pub use database_usage::{DatabaseUsageObservation, DatabaseUsagePreview};
+pub use database_usage::{
+    DatabaseOverageMandate, DatabaseOverageReview, DatabaseOverageScope, DatabaseUsageObservation,
+    DatabaseUsagePreview,
+};
 pub use inference::{
     InferenceAdmission, InferenceEnvelope, InferenceFinish, InferenceHold, InferenceInvoice,
     InferencePhase, InferenceReservation, InferenceRoute, InferenceState, InferenceUsage,

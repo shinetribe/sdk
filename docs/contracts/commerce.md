@@ -27,6 +27,24 @@ no observation returns `UsagePreviewUnbound`. A conflicting observation
 returns `InvalidResponse`. Existing preview amounts and the
 per-observation, non-debit contract are unchanged.
 
+## Sites database overage consent
+
+For a Site configured for shared Ledger overage, a payer with subscription
+management authority can review its current paid occurrence through
+`/v1/application-subscriptions/database-usage/overage-review/current`.
+Send `store`, `payer`, and `resourceRef`. To recover a specific paid
+occurrence, use `overage-review` with the same fields plus `occurrence`.
+The Rust client verifies the returned scope and period before presenting
+the included usage, rate, and currently accepted maximum.
+
+Submit the selected maximum through `overage-mandate` within the same route
+family. Include the reviewed occurrence and rate revision, the next mandate
+revision, and the current payer binding revision. The Merchant response is
+successful only after Commerce accepts the terms. An exact repeat recovers
+that acceptance. A changed submission at the same revision conflicts.
+On an uncertain response, reread the reviewed occurrence before submitting
+again.
+
 ## Inference settlement
 
 Use `Client::finish_inference_with_receipt` to submit or replay terminal usage.
