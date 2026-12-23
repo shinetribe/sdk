@@ -77,6 +77,49 @@ pub struct ApplicationPurchaseOutcome {
     pub refunded_minor: u64,
 }
 
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPurchaseRecoveryEvidence {
+    pub resource_ref: String,
+    pub provider_operation: String,
+    pub provider_release: String,
+    pub observed_resource: Option<String>,
+    pub evidence_ref: String,
+    pub fulfilled: bool,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPurchaseRecoveryReviewer {
+    pub subject: u32,
+    pub installation: u32,
+    pub attachment_revision: u32,
+    pub policy_version: u64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationPurchaseRecoveryReceipt {
+    #[serde(flatten)]
+    pub scope: Scope,
+    pub reference: String,
+    pub original_installation: u32,
+    pub original_attachment_revision: u32,
+    pub reviewer: ApplicationPurchaseRecoveryReviewer,
+    pub decided_at: u64,
+    pub refunded_minor: u64,
+    #[serde(flatten)]
+    pub evidence: ApplicationPurchaseRecoveryEvidence,
+}
+
+#[derive(Serialize)]
+struct RecoveryRequest<'a> {
+    #[serde(flatten)]
+    lookup: ReceiptLookup<'a>,
+    #[serde(flatten)]
+    evidence: &'a ApplicationPurchaseRecoveryEvidence,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct FulfillmentReceipt {
@@ -304,5 +347,30 @@ impl Client {
         )
         .await?
         .required()
+    }
+
+    /// Record or replay a delegated decision after independently reconciling provider evidence.
+    pub async fn recover_application_purchase(
+        &self,
+        session: &str,
+        scope: Scope,
+        reference: &str,
+        evidence: &ApplicationPurchaseRecoveryEvidence,
+    ) -> Result<ApplicationPurchaseRecoveryReceipt, Error> {
+        let receipt: ApplicationPurchaseRecoveryReceipt = self
+            .send(
+                "v1/application-purchases/recover",
+                session,
+                &RecoveryRequest {
+                    lookup: ReceiptLookup { scope, reference },
+                    evidence,
+                },
+            )
+            .await?
+            .required()?;
+        if receipt.scope != scope || receipt.reference != reference || receipt.evidence != *evidence {
+            return Err(Error::InvalidResponse);
+        }
+        Ok(receipt)
     }
 }

@@ -14,7 +14,8 @@ mod market;
 mod private_operator;
 mod subscription;
 pub use application_purchase::{
-    ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseReview,
+    ApplicationPurchase, ApplicationPurchaseOutcome, ApplicationPurchaseRecoveryEvidence,
+    ApplicationPurchaseRecoveryReceipt, ApplicationPurchaseRecoveryReviewer, ApplicationPurchaseReview,
     ApplicationPurchaseState, ApplicationPurchaseTerms,
 };
 pub use authority_operator::{
