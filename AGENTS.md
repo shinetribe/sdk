@@ -1,6 +1,6 @@
 # ShineTribe SDK
 
-This repository owns the backend SDKs for the ShineTribe platform. Rust is the canonical backend implementation. Follow the [contract workflow](docs/contracts/README.md) when adding a capability and use `make check` to validate the language components.
+This repository owns backend service SDKs and reusable Sites storefront components for the ShineTribe platform. Rust is the canonical backend implementation; Go and TypeScript provide compatibility clients, and TypeScript Satori packages provide browser presentation components. Follow the [contract workflow](docs/contracts/README.md) when adding a backend capability and use `make check` to validate the language components.
 
 ## Work tracking
 

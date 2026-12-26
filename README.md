@@ -1,6 +1,9 @@
 # ShineTribe SDK
 
-The ShineTribe SDK is a multi-language toolkit for backend servers that integrate with the ShineTribe platform. Rust is the canonical backend implementation. Go and TypeScript on Node.js are compatibility targets.
+The ShineTribe SDK provides backend service clients and reusable Sites
+storefront components. Rust is the canonical backend implementation. Go and
+TypeScript on Node.js are compatibility targets for backend clients; TypeScript
+Satori packages provide browser presentation components.
 
 ## Confirm
 
@@ -28,6 +31,13 @@ The Rust [Sites SDK and CLI](comps/rust/sites/README.md) resolve Sites and manag
 Git publication jobs through the Sites control plane.
 
 For agent-assisted integration work, see the [use-confirm-sdk skill](.codex/skills/use-confirm-sdk/SKILL.md).
+
+For site-facing Commerce work, use the
+[Commerce site integration skill](.codex/skills/commerce-site-integration/SKILL.md).
+
+The backend Commerce clients are in the Rust and TypeScript Commerce packages.
+Reusable Satori storefront components are in the TypeScript
+[Commerce Satori package](comps/typescript/commerce-satori/README.md).
 
 For Confirm sign-in, use the shared [receipt-ID contract](docs/contracts/confirm.md):
 the redirect carries a receipt ID, and the backend fetches the receipt,

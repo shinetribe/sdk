@@ -8,7 +8,7 @@ One linked line per commitment. Mark `[ ]` for open, `[~]` for active, and `[x]`
 
 ## SDK packages
 
-- _No commitments yet._
+- [~] Deliver reusable Commerce site integration surfaces through the [Commerce sites flame](flames/commerce-sites/README.md).
 
 ## Conformance and distribution
 

@@ -8,7 +8,7 @@ Capture open ideas under their area. Update each line when it is specified or dr
 
 ## SDK packages
 
-- [ ] **First SDK capability** — Implement the selected consumer workflow in Rust and demonstrate it with a runnable backend example.
+- → specified [Commerce site integration](flames/commerce-sites/README.md).
 - [ ] **Compatibility implementations** — Use the first Rust-backed contract and its conformance fixtures to bring the same capability to Go and TypeScript.
 
 ## Conformance and distribution
